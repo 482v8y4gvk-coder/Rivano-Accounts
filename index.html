@@ -168,6 +168,11 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
   <div class="panel" style="margin-top:0"><div class="rows" id="ps-list"></div></div>
 </section>
 
+<section class="page" id="p-cats" hidden>
+  <div class="topline"><div><h2>البنود</h2><div class="muted">البنود الأساسية ثابتة، وتقدر تضيف وتعدّل بنودك</div></div><button class="btn primary" data-add="cats">+ بند</button></div>
+  <div class="cols" id="cats-list"></div>
+</section>
+
 <section class="page" id="p-reports" hidden>
   <div class="topline"><div><h2>التقارير</h2></div><select id="ry" style="width:auto"></select></div>
   <div class="cols">
@@ -283,15 +288,17 @@ const KM={
  withdraw:{l:'مسحوبات شريك',ic:'wallet',c:'out',h:'شريك سحب فلوس'},
  transfer:{l:'تحويل',ic:'swap',c:'mid',h:'بين بنك وخزينة'}};
 const K=Object.fromEntries(Object.entries(KM).map(([k,v])=>[k,v.l]));
-const CATS={expense:['كهرباء','مياه','صيانة وإصلاحات','أجور وعمالة','ضرائب ورسوم','عمولات بنكية','تأمين','نظافة وأمن','دعاية وسمسرة','مصاريف أخرى'],asset:['أرض','بناء وخرسانة','تشطيبات','تأسيس كهرباء وسباكة','مصاعد ومعدات','تراخيص وتصميم هندسي','أخرى رأسمالية'],income:['فوائد بنكية','غرامات تأخير','إيرادات أخرى']};
-const COLS=['partners','accounts','units','parties','txns'];
-const S={partners:[],accounts:[],units:[],parties:[],txns:[]};
+const CATS={expense:['خدمات المنطقة الصناعية','كهرباء','مياه','صيانة وإصلاحات','أجور وعمالة','ضرائب ورسوم','عمولات بنكية','تأمين','نظافة وأمن','دعاية وسمسرة','مصاريف أخرى'],asset:['أرض','بناء وخرسانة','تشطيبات','تأسيس كهرباء وسباكة','مصاعد ومعدات','تراخيص وتصميم هندسي','أخرى رأسمالية'],income:['فوائد بنكية','غرامات تأخير','إيرادات أخرى']};
+const COLS=['partners','accounts','units','parties','cats','txns'];
+const S={partners:[],accounts:[],units:[],parties:[],cats:[],txns:[]};
+const GROUPS={asset:'أرض وبناء (أصول)',expense:'مصروفات تشغيل',income:'إيرادات'};
+const cats=g=>[...new Set([...CATS[g],...S.cats.filter(c=>c.group===g).map(c=>c.name)])];
 const IN=['capital','rent','income'];
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 let local=false,page='home',partyOpen=null;
 const byId=(c,id)=>S[c].find(x=>x.id===id);
 const nm=(c,id)=>esc(byId(c,id)?.name||'—');
-const isAssetCat=c=>CATS.asset.includes(c);
+const isAssetCat=c=>cats('asset').includes(c);
 const isCost=(t,cls)=>t.kind===cls||(t.kind==='bill'&&(cls==='asset'?isAssetCat(t.cat):!isAssetCat(t.cat)));
 const pocket=t=>['expense','asset','payment'].includes(t.kind)&&t.partner&&!t.acc;
 const sum=f=>S.txns.filter(f).reduce((s,t)=>s+(+t.amount||0),0);
@@ -361,7 +368,7 @@ $('l-reset').addEventListener('click',async()=>{const em=$('l-email').value.trim
 $('logout').addEventListener('click',()=>{if(au)au.signOut(auth)});
 
 /* ================= navigation ================= */
-const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المقاولين والموردين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['reports','التقارير','chart'],['backup','نسخة احتياطية','save']];
+const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المقاولين والموردين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['backup','نسخة احتياطية','save']];
 $('side').innerHTML=`<button class="newbtn" data-new="">${ic('plus')} حركة جديدة</button>`+NAV.map(([k,l,i])=>`<button class="navbtn" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 $('tabbar').innerHTML=[['home','الرئيسية','dash'],['txns','الحركات','list']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('')+
   `<button class="tab plus" data-new="" aria-label="حركة جديدة"><span class="c">${ic('plus')}</span></button>`+
@@ -371,7 +378,7 @@ function go(p,id){
   page=p;if(p==='party')partyOpen=id;
   document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='p-'+p);
   const nav=p==='party'?'parties':p;
-  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','reports','backup'].includes(nav)))});
+  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','cats','reports','backup'].includes(nav)))});
   if(p!=='party')try{history.replaceState(null,'','#'+p)}catch(e){}
   render();window.scrollTo({top:0});
 }
@@ -396,7 +403,7 @@ function render(){
   $('quick').innerHTML=['expense','payment','bill','rent','capital','transfer'].map(k=>`<button class="qbtn" data-new="${k}"><span class="ic ${KM[k].c}">${ic(KM[k].ic)}</span>${KM[k].l}</button>`).join('');
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
-  renderTxns();renderParties();renderParty();renderRent();renderAccounts();renderPartners();renderReports();
+  renderTxns();renderParties();renderParty();renderRent();renderAccounts();renderPartners();renderCats();renderReports();
 }
 function renderTxns(){
   const keep=i=>$(i).value;
@@ -436,6 +443,11 @@ function renderAccounts(){const b=balances();
 function renderPartners(){const tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
   $('ps-sub').innerHTML=S.partners.length&&Math.abs(tot-100)>0.01?`<span class="neg">مجموع نسب الأرباح ${tot}% – لازم يكون 100%</span>`:'رأس المال ونسب الأرباح';
   $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-edit="partners:${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">رأس مال ${money(x.cap)} · مسحوبات ${money(x.wd)}</div></span><span class="a">${fmt(x.eq)}<small>رصيده</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`)}
+function renderCats(){
+  $('cats-list').innerHTML=Object.entries(GROUPS).map(([g,gl])=>`<div class="panel"><h3>${gl}</h3><div class="rows">${cats(g).map(n=>{const c=S.cats.find(x=>x.group===g&&x.name===n),used=S.txns.filter(t=>t.cat===n).length;
+    return c?`<button class="r" data-edit="cats:${esc(c.id)}"><span class="ic mid">${ic('edit')}</span><span><div class="t">${esc(n)}</div><div class="s">بندك · ${used} حركة</div></span><span></span></button>`
+    :`<div class="r"><span class="ic mid" style="opacity:.5">${ic('list')}</span><span><div class="t">${esc(n)}</div><div class="s">أساسي · ${used} حركة</div></span><span></span></div>`}).join('')}</div></div>`).join('');
+}
 function renderReports(){
   const ys=[...new Set([today.slice(0,4),...S.txns.map(t=>(t.date||'').slice(0,4)).filter(Boolean)])].sort().reverse();
   const cur=$('ry').value||today.slice(0,4);$('ry').innerHTML=ys.map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');
@@ -494,9 +506,8 @@ function wizard(){
   const f=(l,h)=>`<div class="fld"><span class="l">${l}</span>${h}</div>`;
   let h=dots(3)+`<button class="sumline" data-step="2" style="width:100%;border:0;color:inherit"><span class="ic ${km.c}" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center">${ic(km.ic)}</span><span>${km.l}</span><span class="v num">${money(W.amount)}</span></button>`;
   if(k==='payment'||k==='bill')h+=f(k==='bill'?'فاتورة مين؟':'لمين؟',chips('party',S.parties.map(p=>[p.id,p.name,p.trade]),'parties','مقاول جديد'));
-  if(k==='bill')h+=f('البند – أرض وبناء',chips('cat',CATS.asset.map(c=>[c,c])))+f('البند – مصروفات تشغيل',chips('cat',CATS.expense.map(c=>[c,c])));
-  if(k==='expense'||k==='asset')h+=f('البند',chips('cat',CATS[k].map(c=>[c,c])));
-  if(k==='income')h+=f('البند',chips('cat',CATS.income.map(c=>[c,c])));
+  if(k==='bill')h+=f('البند – أرض وبناء',chips('cat',cats('asset').map(c=>[c,c])))+f('البند – مصروفات تشغيل',chips('cat',cats('expense').map(c=>[c,c]),'cats','بند جديد'));
+  if(k==='expense'||k==='asset'||k==='income')h+=f('البند',chips('cat',cats(k).map(c=>[c,c]),'cats','بند جديد'));
   if(k==='rent')h+=f('الوحدة',chips('unit',S.units.map(u=>[u.id,u.name,u.tenant]),'units','وحدة جديدة'));
   if(k==='capital'||k==='withdraw')h+=f('الشريك',chips('partner',S.partners.map(p=>[p.id,p.name]),'partners','شريك جديد'));
   if(['expense','asset','payment'].includes(k))h+=f('اتدفعت منين؟',chips('src',srcL,'accounts','حساب جديد'));
@@ -537,27 +548,31 @@ const ENT={
  partners:{t:'شريك',f:[['name','الاسم','text'],['share','نسبة الأرباح %','number']],ref:t=>t.partner},
  accounts:{t:'حساب',f:[['name','اسم الحساب','text','بنك مصر – جاري'],['type','النوع','type']],ref:t=>t.acc||t.to},
  parties:{t:'مقاول / مورد',f:[['name','الاسم','text','أسطى محمد'],['trade','الشغلانة','text','كهرباء، سباكة، حديد…'],['phone','التليفون','tel']],ref:t=>t.party},
+ cats:{t:'بند',f:[['name','اسم البند','text','مثلاً: حراسة، رسوم نقابة…'],['group','يتحسب على','group']],ref:()=>null},
  units:{t:'وحدة',f:[['name','اسم الوحدة','text','شقة 1 – الدور الأول'],['tenant','المستأجر','text'],['rent','الإيجار الشهري','number'],['start','بداية العقد','month']],ref:t=>t.unit}};
-function entityForm(type,id,onSaved){return function(){
-  const E=ENT[type],o=id?byId(type,id)||{}:{type:'bank'};
+function entityForm(type,id,onSaved,preset){return function(){
+  const E=ENT[type],o=id?byId(type,id)||{}:{type:'bank',group:'expense',...(preset||{})};
   title((id?'تعديل ':'إضافة ')+E.t);backBtn(stack.length>1);
-  $('s-body').innerHTML=E.f.map(([k,l,ty,ph])=>ty==='type'?`<div class="fld"><span class="l">${l}</span><div class="chips"><button class="chip ${o.type!=='cash'?'on':''}" data-etype="bank">بنك</button><button class="chip ${o.type==='cash'?'on':''}" data-etype="cash">خزينة نقدية</button></div></div>`
+  $('s-body').innerHTML=E.f.map(([k,l,ty,ph])=>ty==='group'?`<div class="fld"><span class="l">${l}</span><div class="chips">${Object.entries(GROUPS).map(([g,gl])=>`<button class="chip ${o.group===g?'on':''}" data-egroup="${g}">${gl}</button>`).join('')}</div></div>`:ty==='type'?`<div class="fld"><span class="l">${l}</span><div class="chips"><button class="chip ${o.type!=='cash'?'on':''}" data-etype="bank">بنك</button><button class="chip ${o.type==='cash'?'on':''}" data-etype="cash">خزينة نقدية</button></div></div>`
     :`<div class="fld"><span class="l">${l}</span><input id="e-${k}" type="${ty}" ${ty==='number'?'inputmode="decimal"':''} ${ty==='tel'?'inputmode="tel" dir="ltr"':''} value="${esc(o[k]??'')}" placeholder="${esc(ph||'')}"></div>`).join('')+`<div class="err" id="e-err"></div>`;
-  let etype=o.type||'bank';
+  let etype=o.type||'bank',egroup=o.group||'expense';
+  $('s-body').querySelectorAll('[data-egroup]').forEach(b=>b.addEventListener('click',()=>{egroup=b.dataset.egroup;$('s-body').querySelectorAll('[data-egroup]').forEach(x=>x.classList.toggle('on',x===b))}));
   $('s-body').querySelectorAll('[data-etype]').forEach(b=>b.addEventListener('click',()=>{etype=b.dataset.etype;$('s-body').querySelectorAll('[data-etype]').forEach(x=>x.classList.toggle('on',x===b))}));
   foot((id?`<button class="btn danger" id="e-del" style="flex:0 0 auto">${ic('del')}</button>`:'')+`<button class="btn primary" id="e-save">حفظ</button>`);
   setTimeout(()=>{const f=$('e-name');if(f&&!id&&matchMedia('(hover:hover)').matches)f.focus()},50);
   $('e-save').addEventListener('click',()=>{
     const name=$('e-name').value.trim();if(!name){$('e-err').textContent='اكتب الاسم';return}
     const obj={id:id||uid(),name};
-    E.f.forEach(([k,,ty])=>{if(k==='name')return;if(ty==='type')obj.type=etype;else if(ty==='number')obj[k]=+$('e-'+k).value||0;else obj[k]=$('e-'+k).value.trim()});
+    if(type==='cats'){const dup=cats(egroup).includes(name)&&!(id&&o.name===name);if(dup){$('e-err').textContent='البند ده موجود';return}
+      if(id&&o.name&&o.name!==name)S.txns.filter(t=>t.cat===o.name).forEach(t=>put('txns',{...t,cat:name}))}
+    E.f.forEach(([k,,ty])=>{if(k==='name')return;if(ty==='group')obj.group=egroup;else if(ty==='type')obj.type=etype;else if(ty==='number')obj[k]=+$('e-'+k).value||0;else obj[k]=$('e-'+k).value.trim()});
     if(type==='accounts')obj.type=etype;
     put(type,obj);
     if(onSaved){S[type].some(x=>x.id===obj.id)||S[type].push(obj);onSaved(obj.id);pop()}
     else{closeSheet();toast('اتحفظ ✓')}
   });
   if(id)$('e-del').addEventListener('click',e=>{
-    if(S.txns.some(t=>E.ref(t)===id)){$('e-err').textContent='عليه حركات مسجلة، مينفعش يتحذف';return}
+    if(type==='cats'?S.txns.some(t=>t.cat===o.name):S.txns.some(t=>E.ref(t)===id)){$('e-err').textContent='عليه حركات مسجلة، مينفعش يتحذف';return}
     if(Date.now()-delArm>3000){delArm=Date.now();e.currentTarget.textContent='تأكيد الحذف';return}
     drop(type,id);closeSheet();if(type==='parties'&&partyOpen===id)go('parties');toast('اتحذف')});
 }}
@@ -583,7 +598,9 @@ document.addEventListener('click',e=>{
   if(d.next){nextFromAmount();return}
   if(d.step){W.step=+d.step;wizard();return}
   if(d.pick){W[d.pick]=d.val;b.parentElement.closest('.sbody').querySelectorAll(`[data-pick="${d.pick}"]`).forEach(x=>x.classList.toggle('on',x===b));$('w-err').textContent='';return}
-  if(d.addfor){const [type,field]=d.addfor.split(':');push(entityForm(type,null,id=>{W[field]=type==='accounts'&&field==='src'?'a:'+id:id}));return}
+  if(d.addfor){const [type,field]=d.addfor.split(':');
+    if(type==='cats'){push(entityForm('cats',null,id=>{W.cat=byId('cats',id)?.name||''},{group:W.kind==='bill'?'expense':W.kind}));return}
+    push(entityForm(type,null,id=>{W[field]=type==='accounts'&&field==='src'?'a:'+id:id}));return}
   if(d.wsave){saveTx();return}
   if(d.wdel){delTx(b);return}
 });
