@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // الإيميلات المسموح لها بالدخول
+    // لإضافة شريكك بعدين: ['amindibil@me.com', 'partner@example.com']
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email in ['amindibil@me.com'];
+    }
+
+    match /companies/{company}/{collection}/{docId} {
+      allow read, write: if allowed();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
