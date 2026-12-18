@@ -1,5 +1,5 @@
 // غيّر رقم النسخة ده كل ما ترفع تعديل على البرنامج عشان الأجهزة تاخد النسخة الجديدة
-const CACHE = 'acc-v5';
+const CACHE = 'acc-v9';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

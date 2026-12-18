@@ -28,6 +28,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .pos{color:var(--green)}.neg{color:var(--red)}
 .hidden,[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media print{header,.side,.tabbar,.sheetwrap,#toast,.noprint{display:none!important}.shell{display:block}main{padding:0!important;max-width:none}body{background:#fff;color:#000}.card,.panel{box-shadow:none;break-inside:avoid}.r{break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -151,10 +152,22 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 </section>
 
 <section class="page" id="p-party" hidden>
-  <div class="topline"><div><button class="btn sm" data-go="parties">→ المتعاملين</button><h2 id="pd-name" style="margin-top:10px"></h2><div class="muted" id="pd-sub"></div></div>
-    <div class="actions" id="pd-actions"></div></div>
+  <div class="topline"><div><button class="btn sm noprint" data-go="parties">→ المتعاملين</button><h2 id="pd-name" style="margin-top:10px"></h2><div class="muted" id="pd-sub"></div></div>
+    <div class="actions noprint" id="pd-actions"></div></div>
   <div class="grid" id="pd-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
   <div class="panel"><h3>كشف الحساب</h3><div class="rows" id="pd-stmt"></div></div>
+</section>
+
+<section class="page" id="p-partner" hidden>
+  <div class="topline"><div><button class="btn sm noprint" data-go="partners">→ الشركاء</button><h2 id="pr-name" style="margin-top:10px"></h2><div class="muted" id="pr-sub"></div></div>
+    <div class="actions noprint" id="pr-actions"></div></div>
+  <div class="grid" id="pr-metrics"></div>
+  <div class="cols">
+    <div class="panel"><h3>حساب رأس المال <span class="muted">ثابت – مش بيتأثر بالأرباح والخسائر</span></h3><div class="rows" id="pr-cap"></div></div>
+    <div class="panel"><h3>الأرباح والخسائر <span class="muted">نصيبه من نتيجة كل سنة</span></h3><div id="pr-pl"></div></div>
+    <div class="panel"><h3>المسحوبات</h3><div class="rows" id="pr-wd"></div></div>
+    <div class="panel"><h3>الملخص</h3><div id="pr-sum"></div></div>
+  </div>
 </section>
 
 <section class="page" id="p-rent" hidden>
@@ -180,14 +193,34 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 
 <section class="page" id="p-reports" hidden>
   <div class="topline"><div><h2>التقارير</h2></div><select id="ry" style="width:auto"></select></div>
+  <div class="panel noprint" style="margin-top:0"><h3>بداية التشغيل</h3>
+    <div class="actions" style="align-items:center"><input type="date" id="op-date" style="width:auto"><button class="btn sm" id="op-auto">تلقائي (أول إيجار)</button></div>
+    <div class="muted" id="op-note" style="margin-top:8px;font-size:14px"></div></div>
   <div class="cols">
     <div class="panel"><h3>الشركة كلّفتني كام</h3><div id="r-cost"></div></div>
     <div class="panel"><h3>الأرباح والخسائر</h3><div id="r-pl"></div></div>
     <div class="panel"><h3>شهرياً</h3><div class="legend"><span><i></i>إيرادات</span><span><i class="e"></i>مصروفات</span></div><div class="bars" id="r-months"></div></div>
     <div class="panel"><h3>الأرض والبناء حسب البند</h3><div id="r-assets"></div></div>
-    <div class="panel"><h3>المصروفات حسب البند (السنة)</h3><div id="r-exp"></div></div>
+    <div class="panel"><h3>مصاريف التشغيل حسب البند (السنة)</h3><div id="r-exp"></div></div>
+    <div class="panel"><h3>مصاريف تحت التأسيس حسب البند</h3><div id="r-pre"></div></div>
     <div class="panel"><h3>حقوق الشركاء</h3><div id="r-partners"></div></div>
   </div>
+</section>
+
+<section class="page" id="p-balance" hidden>
+  <div class="topline"><div><h2>الميزانية والتقييم</h2><div class="muted">الشركة عندها إيه وعليها إيه، وكل شريك ليه كام</div></div><button class="btn noprint" data-print="1">طباعة</button></div>
+  <div class="grid" id="bl-metrics"></div>
+  <div class="cols">
+    <div class="panel"><h3>الأصول <span class="muted">اللي الشركة تملكه</span></h3><div id="bl-assets"></div></div>
+    <div class="panel"><h3>الالتزامات وحقوق الشركاء</h3><div id="bl-liab"></div></div>
+  </div>
+  <div class="panel"><h3>التقييم بالسعر السوقي <span class="muted" id="vl-date"></span></h3>
+    <p class="muted" style="margin:0 0 10px">اكتب السعر السوقي النهارده لكل أصل. لو سبته فاضي، البرنامج بيحسبه بالتكلفة. الفرق ربح أو خسارة تقييم، وبيتوزع على الشركاء بنسب الأرباح.</p>
+    <div id="vl-table"></div></div>
+  <div class="panel"><h3>حقوق كل شريك</h3><div id="vl-partners"></div></div>
+  <div class="panel"><h3>لو الشركة اتصفّت: مين ياخد إيه؟</h3>
+    <p class="muted" style="margin:0 0 10px">اختار كل أصل يتباع ولا ياخده شريك. البرنامج بيحسب كل شريك ياخد كام كاش، أو يدفع كام فرق.</p>
+    <div id="st-assign"></div><div id="st-result" style="margin-top:12px"></div></div>
 </section>
 
 <section class="page" id="p-backup" hidden>
@@ -293,12 +326,15 @@ const KM={
  withdraw:{l:'مسحوبات شريك',ic:'wallet',c:'out',h:'شريك سحب فلوس'},
  transfer:{l:'تحويل',ic:'swap',c:'mid',h:'بين بنك وخزينة'}};
 const K=Object.fromEntries(Object.entries(KM).map(([k,v])=>[k,v.l]));
-const CATS={expense:['خدمات المنطقة الصناعية','أتعاب محاسب قانوني','أتعاب محاماة واستشارات قانونية','كهرباء','مياه','صيانة وإصلاحات','أجور وعمالة','ضرائب ورسوم','عمولات بنكية','تأمين','نظافة وأمن','دعاية وسمسرة','مصاريف أخرى'],asset:['أرض','بناء وخرسانة','تشطيبات','تأسيس كهرباء وسباكة','مصاعد ومعدات','تراخيص وتصميم هندسي','إشراف هندسي واستشارات','أخرى رأسمالية'],income:['فوائد بنكية','غرامات تأخير','إيرادات أخرى']};
-const COLS=['partners','accounts','units','parties','cats','txns'];
-const S={partners:[],accounts:[],units:[],parties:[],cats:[],txns:[]};
+const CATS={expense:['خدمات المنطقة الصناعية','أتعاب محاسب قانوني','أتعاب محاماة واستشارات قانونية','كهرباء','مياه','صيانة وإصلاحات','أجور وعمالة','ضرائب ورسوم','عمولات بنكية','تأمين','نظافة وأمن','دعاية وسمسرة','مصاريف أخرى'],asset:['أرض','بناء وخرسانة','تشطيبات','تأسيس كهرباء وسباكة','مصاعد ومعدات','تراخيص وتصميم هندسي','إشراف هندسي واستشارات','أثاث وتجهيزات','أخرى رأسمالية'],income:['فوائد بنكية','غرامات تأخير','إيرادات أخرى']};
+const COLS=['partners','accounts','units','parties','cats','settings','txns'];
+const S={partners:[],accounts:[],units:[],parties:[],cats:[],settings:[],txns:[]};
 const ROLES=['مقاول','مورد','مهندس استشاري','محاسب قانوني','محامي','جهة خدمات','فني / عامل'];
 const roleIc=r=>/مهندس/.test(r||'')?'build':/محاسب/.test(r||'')?'bill':/محامي/.test(r||'')?'users':/خدمات/.test(r||'')?'bank':/مورد/.test(r||'')?'swap':'hat';
-let ptFilter='';
+let ptFilter='',partnerOpen=null;
+const ACLS={land:'الأرض',building:'المباني والإنشاءات',furniture:'الأثاث والتجهيزات',equipment:'المعدات والمصاعد',preop:'مصاريف تحت التأسيس',other:'أصول أخرى'};
+const CLSMAP={'أرض':'land','بناء وخرسانة':'building','تشطيبات':'building','تأسيس كهرباء وسباكة':'building','تراخيص وتصميم هندسي':'building','إشراف هندسي واستشارات':'building','مصاعد ومعدات':'equipment','أثاث وتجهيزات':'furniture','أخرى رأسمالية':'other'};
+const clsOf=c=>CLSMAP[c]||S.cats.find(x=>x.group==='asset'&&x.name===c)?.cls||'other';
 const GROUPS={asset:'أرض وبناء (أصول)',expense:'مصروفات تشغيل',income:'إيرادات'};
 const cats=g=>[...new Set([...CATS[g],...S.cats.filter(c=>c.group===g).map(c=>c.name)])];
 const IN=['capital','rent','income'];
@@ -316,7 +352,10 @@ function balances(){const b={};S.accounts.forEach(a=>b[a.id]=0);
     else if(t.kind==='transfer'){if(t.acc in b)b[t.acc]-=a;if(t.to in b)b[t.to]+=a}
     else if(t.acc&&t.acc in b)b[t.acc]-=a}
   return b}
-function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>t.kind==='income'&&m(t)),exp=sum(t=>isCost(t,'expense')&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
+function opStart(){const st=S.settings.find(x=>x.id==='main');if(st&&st.opStart)return st.opStart;const r=S.txns.filter(t=>t.kind==='rent'&&t.date).map(t=>t.date).sort()[0];return r||null}
+const opManual=()=>!!S.settings.find(x=>x.id==='main'&&x.opStart);
+const isPre=t=>isCost(t,'expense')&&(()=>{const o=opStart();return !o||(t.date||'')<o})();
+function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>t.kind==='income'&&m(t)),exp=sum(t=>isCost(t,'expense')&&!isPre(t)&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
 function partnersStat(){const net=pl().net;return S.partners.map(p=>{const cap=sum(t=>t.kind==='capital'&&t.partner===p.id)+sum(t=>pocket(t)&&t.partner===p.id),wd=sum(t=>t.kind==='withdraw'&&t.partner===p.id),share=net*(+p.share||0)/100;return{p,cap,wd,share,eq:cap+share-wd}})}
 function partyStat(id){const billed=sum(t=>t.kind==='bill'&&t.party===id),paid=sum(t=>t.kind==='payment'&&t.party===id);return{billed,paid,bal:billed-paid}}
 const monthsBetween=(a,b)=>{if(!a)return 0;const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return Math.max(0,(y2-y1)*12+(m2-m1)+1)};
@@ -376,18 +415,18 @@ $('l-reset').addEventListener('click',async()=>{const em=$('l-email').value.trim
 $('logout').addEventListener('click',()=>{if(au)au.signOut(auth)});
 
 /* ================= navigation ================= */
-const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['backup','نسخة احتياطية','save']];
+const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['balance','الميزانية والتقييم','bank'],['backup','نسخة احتياطية','save']];
 $('side').innerHTML=`<button class="newbtn" data-new="">${ic('plus')} حركة جديدة</button>`+NAV.map(([k,l,i])=>`<button class="navbtn" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 $('tabbar').innerHTML=[['home','الرئيسية','dash'],['txns','الحركات','list']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('')+
   `<button class="tab plus" data-new="" aria-label="حركة جديدة"><span class="c">${ic('plus')}</span></button>`+
   [['parties','المتعاملين','hat'],['more','المزيد','more']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 function go(p,id){
   if(p==='more'){openSheet(moreScreen);return}
-  page=p;if(p==='party')partyOpen=id;
+  page=p;if(p==='party')partyOpen=id;if(p==='partner')partnerOpen=id;
   document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='p-'+p);
-  const nav=p==='party'?'parties':p;
-  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','cats','reports','backup'].includes(nav)))});
-  if(p!=='party')try{history.replaceState(null,'','#'+p)}catch(e){}
+  const nav=p==='party'?'parties':p==='partner'?'partners':p;
+  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','cats','reports','balance','backup'].includes(nav)))});
+  if(p!=='party'&&p!=='partner')try{history.replaceState(null,'','#'+p)}catch(e){}
   render();window.scrollTo({top:0});
 }
 function moreScreen(){
@@ -398,8 +437,9 @@ function moreScreen(){
 /* ================= render pages ================= */
 function txRow(t,extra){const k=KM[t.kind]||{},s=sign(t),a=+t.amount||0;
   const who=t.party?nm('parties',t.party):t.kind==='rent'?nm('units',t.unit):(t.kind==='capital'||t.kind==='withdraw')?nm('partners',t.partner):t.kind==='transfer'?nm('accounts',t.acc)+' ← '+nm('accounts',t.to):esc(t.cat||k.l);
+  const preTag=isPre(t)?' · <span class="pill warn">تحت التأسيس</span>':'';
   const from=t.kind==='bill'?'بدون حركة فلوس':pocket(t)?'من جيب '+nm('partners',t.partner):t.kind==='transfer'?'':nm('accounts',t.acc);
-  return `<button class="r" data-tx="${esc(t.id)}"><span class="ic ${k.c}">${ic(k.ic)}</span><span><div class="t">${who}</div><div class="s">${k.l}${t.cat&&t.party?' · '+esc(t.cat):''}${from?' · '+from:''}${t.note?' · '+esc(t.note):''}</div></span><span class="a"><span class="num ${s>0?'pos':s<0?'neg':''}">${s>0?'+':s<0?'−':''}${money(a)}</span><small>${extra||esc(t.date)}</small></span></button>`}
+  return `<button class="r" data-tx="${esc(t.id)}"><span class="ic ${k.c}">${ic(k.ic)}</span><span><div class="t">${who}</div><div class="s">${k.l}${t.cat&&t.party?' · '+esc(t.cat):''}${from?' · '+from:''}${t.note?' · '+esc(t.note):''}${preTag}</div></span><span class="a"><span class="num ${s>0?'pos':s<0?'neg':''}">${s>0?'+':s<0?'−':''}${money(a)}</span><small>${extra||esc(t.date)}</small></span></button>`}
 const empty=(t,btn)=>`<div class="empty">${t}${btn?`<div style="margin-top:12px">${btn}</div>`:''}</div>`;
 const metric=(l,v,cls,big,link)=>link?`<button class="card mlink" ${link}><div class="metric-label">${l}<span class="chev">‹</span></div><div class="metric ${big?'big':''}">${fmt(v,cls)}</div></button>`:`<div class="card"><div class="metric-label">${l}</div><div class="metric ${big?'big':''}">${fmt(v,cls)}</div></div>`;
 
@@ -411,7 +451,7 @@ function render(){
   $('quick').innerHTML=['expense','payment','bill','rent','capital','transfer'].map(k=>`<button class="qbtn" data-new="${k}"><span class="ic ${KM[k].c}">${ic(KM[k].ic)}</span>${KM[k].l}</button>`).join('');
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
-  renderTxns();renderParties();renderParty();renderRent();renderAccounts();renderPartners();renderCats();renderReports();
+  renderTxns();renderParties();renderParty();renderPartner();renderRent();renderAccounts();renderPartners();renderCats();renderReports();renderBalance();
 }
 function renderTxns(){
   const keep=i=>$(i).value;
@@ -435,11 +475,37 @@ function renderParties(){
   const shown=st.filter(x=>!ptFilter||x.p.trade===ptFilter);
   $('pt-list').innerHTML=shown.length?shown.sort((a,b)=>b.bal-a.bal).map(x=>`<button class="r" data-party="${esc(x.p.id)}"><span class="ic mid">${ic(roleIc(x.p.trade))}</span><span><div class="t">${esc(x.p.name)}</div><div class="s">${esc(x.p.trade||'')} · فواتير ${money(x.billed)} · دفعات ${money(x.paid)}</div></span><span class="a">${balTag(x.bal)}</span></button>`).join(''):empty(st.length?'مفيش حد بالصفة دي':'أضف المقاولين والاستشاريين والموردين اللي بتتعامل معاهم',`<button class="btn primary" data-add="parties">+ متعامل جديد</button>`);
 }
+let stmtRows=[];
+function renderPartner(){
+  const p=partnerOpen&&byId('partners',partnerOpen);if(!p){if(page==='partner')go('partners');return}
+  const x=partnersStat().find(y=>y.p.id===p.id),totCap=partnersStat().reduce((s,y)=>s+y.cap,0),pct=totCap?Math.round(x.cap/totCap*1000)/10:0;
+  $('pr-name').textContent=p.name;$('pr-sub').textContent=`نسبة الأرباح ${p.share||0}% · نسبته من رأس المال ${pct}%`;
+  $('pr-actions').innerHTML=`<button class="btn primary" data-new="capital" data-partner-pre="${esc(p.id)}">+ رأس مال</button><button class="btn" data-new="withdraw" data-partner-pre="${esc(p.id)}">+ مسحوبات</button><button class="btn" data-copystmt="1">نسخ الكشف</button><button class="btn" data-print="1">طباعة</button><button class="btn" data-edit="partners:${esc(p.id)}" aria-label="تعديل">${ic('edit')}</button>`;
+  const plLbl=x.share<0?'نصيبه من الخسائر':'نصيبه من الأرباح';
+  $('pr-metrics').innerHTML=`<div class="card"><div class="metric-label">رأس المال المدفوع (كلّفه المشروع)</div><div class="metric big">${fmt(x.cap)}</div><div class="muted">${pct}% من رأس مال الشركة</div></div>`+metric(plLbl,x.share,x.share<0?'neg':'pos')+metric('المسحوبات',x.wd,'neg')+metric('صافي حقوقه في الشركة',x.eq);
+  const row=(t,v,run,what,icn)=>`<button class="r" data-tx="${esc(t.id)}"><span class="ic ${v<0?'out':'in'}">${ic(icn)}</span><span><div class="t">${esc(what)}</div><div class="s">${esc(t.date)}${t.acc?' · '+nm('accounts',t.acc):''}${t.note?' · '+esc(t.note):''}</div></span><span class="a"><span class="num ${v<0?'neg':'pos'}">${v<0?'−':'+'}${money(Math.abs(v))}</span><small>الإجمالي ${money(run)}</small></span></button>`;
+  const by=f=>S.txns.filter(t=>t.partner===p.id&&f(t)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0));
+  stmtRows=[['حساب رأس المال']];let run=0;
+  const capRows=by(t=>t.kind==='capital'||pocket(t)).map(t=>{run+=+t.amount;const what=t.kind==='capital'?'دفع رأس مال':'دفع من جيبه: '+(byId('parties',t.party)?.name||t.cat||KM[t.kind].l);stmtRows.push([t.date,what,+t.amount,run,t.note||'']);return row(t,+t.amount,run,what,t.kind==='capital'?'users':'cash')});
+  $('pr-cap').innerHTML=(capRows.length?capRows.reverse().join(''):empty('لسه مفيش رأس مال'))+`<div class="kv total"><span>إجمالي رأس المال</span>${fmt(x.cap)}</div>`;
+  stmtRows.push(['','إجمالي رأس المال',x.cap,'',''],[],['الأرباح والخسائر']);
+  const years=[...new Set(S.txns.map(t=>(t.date||'').slice(0,4)).filter(Boolean))].sort();
+  const yr=years.map(y=>{const n=pl(y).net*(+p.share||0)/100;stmtRows.push([y,n<0?'خسارة':'ربح',n,'','']);return `<div class="kv"><span>سنة ${esc(y)} <span class="muted">صافي الشركة ${money(pl(y).net)}</span></span>${fmt(n,n<0?'neg':'pos')}</div>`}).join('');
+  $('pr-pl').innerHTML=(yr||'<div class="empty">لسه مفيش نتيجة</div>')+`<div class="kv total"><span>الإجمالي</span>${fmt(x.share,x.share<0?'neg':'pos')}</div>`;
+  stmtRows.push(['','إجمالي الأرباح والخسائر',x.share,'',''],[],['المسحوبات']);run=0;
+  const wdRows=by(t=>t.kind==='withdraw').map(t=>{run+=+t.amount;stmtRows.push([t.date,'مسحوبات',-t.amount,run,t.note||'']);return row(t,-t.amount,run,'مسحوبات','wallet')});
+  $('pr-wd').innerHTML=(wdRows.length?wdRows.reverse().join(''):empty('مفيش مسحوبات'))+`<div class="kv total"><span>إجمالي المسحوبات</span>${fmt(-x.wd)}</div>`;
+  $('pr-sum').innerHTML=`<div class="kv"><span>رأس المال المدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>${x.share<0?'− نصيبه من الخسائر':'+ نصيبه من الأرباح'}</span>${fmt(x.share)}</div><div class="kv"><span>− المسحوبات</span>${fmt(-x.wd)}</div><div class="kv total"><span>صافي حقوقه في الشركة</span>${fmt(x.eq)}</div><button class="btn sm noprint" data-go="balance" style="margin-top:10px">حقوقه في الميزانية وبالسعر السوقي ‹</button><p class="muted" style="margin:8px 0 0">رأس المال بيفضل زي ما هو. الأرباح والخسائر والمسحوبات بتتسجل لوحدها، وبتتجمع هنا بس عشان تعرف حقه الصافي النهارده.</p>`;
+  stmtRows.push(['','إجمالي المسحوبات',-x.wd,'',''],[],['','صافي حقوقه',x.eq,'','']);
+}
+async function copyStmt(){const p=byId('partners',partnerOpen);if(!p)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const txt=[['كشف حساب الشريك: '+p.name],['التاريخ','البيان','المبلغ','الإجمالي','ملاحظة'],...stmtRows].map(r=>r.map(q).join(',')).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('اتنسخ الكشف ✓ الصقه في الإكسل')}catch(e){toast('النسخ مش متاح هنا')}}
 function renderParty(){
   const p=partyOpen&&byId('parties',partyOpen);if(!p){if(page==='party')go('parties');return}
   const st=partyStat(p.id);
   $('pd-name').textContent=p.name;$('pd-sub').textContent=[p.trade,p.phone].filter(Boolean).join(' · ');
-  $('pd-actions').innerHTML=`<button class="btn primary" data-new="payment" data-party-pre="${esc(p.id)}">+ دفعة</button><button class="btn" data-new="bill" data-party-pre="${esc(p.id)}">+ فاتورة</button><button class="btn" data-edit="parties:${esc(p.id)}">${ic('edit')}</button>`;
+  $('pd-actions').innerHTML=`<button class="btn primary" data-new="payment" data-party-pre="${esc(p.id)}">+ دفعة</button><button class="btn" data-new="bill" data-party-pre="${esc(p.id)}">+ فاتورة</button><button class="btn" data-print="1">طباعة</button><button class="btn" data-edit="parties:${esc(p.id)}" aria-label="تعديل">${ic('edit')}</button>`;
   $('pd-metrics').innerHTML=metric('الفواتير',st.billed)+metric('الدفعات',st.paid)+`<div class="card"><div class="metric-label">الرصيد</div><div class="metric">${st.bal>0.004?fmt(st.bal,'neg'):st.bal<-0.004?fmt(-st.bal):fmt(0,'pos')}</div><div class="muted">${st.bal>0.004?'ليه عندك':st.bal<-0.004?'دفعات مقدمة':'الحساب مقفول'}</div></div>`;
   let run=0;const rows=S.txns.filter(t=>t.party===p.id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0)).map(t=>{run+=t.kind==='bill'?+t.amount:-t.amount;return txRow(t,esc(t.date)+' · رصيد '+money(run))});
   $('pd-stmt').innerHTML=rows.length?rows.reverse().join(''):empty('مفيش حركات لسه');
@@ -453,28 +519,70 @@ function renderAccounts(){const b=balances();
   $('acc-list').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'} · ${S.txns.filter(t=>t.acc===a.id||t.to===a.id).length} حركة</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join('')+`<div class="kv total" style="padding:12px 4px 0"><span>الإجمالي</span>${fmt(Object.values(b).reduce((s,x)=>s+x,0))}</div>`:empty('أضف حساباتك البنكية والخزينة',`<button class="btn primary" data-add="accounts">+ حساب</button>`)}
 function renderPartners(){const tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
   $('ps-sub').innerHTML=S.partners.length&&Math.abs(tot-100)>0.01?`<span class="neg">مجموع نسب الأرباح ${tot}% – لازم يكون 100%</span>`:'رأس المال ونسب الأرباح';
-  $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-edit="partners:${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">رأس مال ${money(x.cap)} · مسحوبات ${money(x.wd)}</div></span><span class="a">${fmt(x.eq)}<small>رصيده</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`)}
+  $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-partner="${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">${x.share<0?'خسائر':'أرباح'} ${money(Math.abs(x.share))} · مسحوبات ${money(x.wd)}</div></span><span class="a">${fmt(x.cap)}<small>رأس المال</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`)}
 function renderCats(){
   $('cats-list').innerHTML=Object.entries(GROUPS).map(([g,gl])=>`<div class="panel"><h3>${gl}</h3><div class="rows">${cats(g).map(n=>{const c=S.cats.find(x=>x.group===g&&x.name===n),used=S.txns.filter(t=>t.cat===n).length;
     return c?`<button class="r" data-edit="cats:${esc(c.id)}"><span class="ic mid">${ic('edit')}</span><span><div class="t">${esc(n)}</div><div class="s">بندك · ${used} حركة</div></span><span></span></button>`
     :`<div class="r"><span class="ic mid" style="opacity:.5">${ic('list')}</span><span><div class="t">${esc(n)}</div><div class="s">أساسي · ${used} حركة</div></span><span></span></div>`}).join('')}</div></div>`).join('');
 }
+function valDoc(){return S.settings.find(x=>x.id==='valuation')||{id:'valuation',values:{},assign:{}}}
+function bookAssets(){const b={};Object.keys(ACLS).forEach(k=>b[k]=0);
+  S.txns.forEach(t=>{const a=+t.amount||0;if(isCost(t,'asset'))b[clsOf(t.cat)]+=a;else if(isPre(t))b.preop+=a});return b}
+function renderBalance(){
+  const bal=balances(),cash=Object.values(bal).reduce((s,x)=>s+x,0),ba=bookAssets();
+  const adv=S.parties.reduce((s,q)=>s+Math.max(0,-partyStat(q.id).bal),0),owe=S.parties.reduce((s,q)=>s+Math.max(0,partyStat(q.id).bal),0);
+  const fixed=Object.values(ba).reduce((s,x)=>s+x,0),totA=cash+fixed+adv,eqBook=totA-owe;
+  const V=valDoc(),vals=V.values||{},asg=V.assign||{};
+  const mv=k=>vals[k]===undefined||vals[k]===''||vals[k]===null?(k==='preop'?0:ba[k]):+vals[k];
+  const keys=Object.keys(ACLS).filter(k=>ba[k]>0||(vals[k]!==undefined&&vals[k]!==''));
+  const reval=keys.reduce((s,k)=>s+mv(k)-ba[k],0),eqMkt=eqBook+reval;
+  $('bl-metrics').innerHTML=metric('إجمالي الأصول (بالتكلفة)',totA)+metric('الالتزامات',owe,owe>0?'neg':'')+metric('حقوق الشركاء (بالتكلفة)',eqBook)+`<div class="card"><div class="metric-label">قيمة الشركة بالسعر السوقي</div><div class="metric big">${fmt(eqMkt)}</div><div class="muted">${reval>=0?'ربح':'خسارة'} تقييم ${money(Math.abs(reval))}</div></div>`;
+  const kv=(l,v,cls,sub)=>`<div class="kv ${cls||''}"><span>${l}${sub?` <span class="muted">${sub}</span>`:''}</span>${fmt(v)}</div>`;
+  $('bl-assets').innerHTML=`<div class="muted" style="margin:4px 0">النقدية</div>`+S.accounts.map(a=>kv(esc(a.name),bal[a.id],'',a.type==='cash'?'خزينة':'بنك')).join('')+kv('إجمالي النقدية',cash,'total')+
+    `<div class="muted" style="margin:12px 0 4px">الأصول الثابتة (بالتكلفة)</div>`+(keys.length?keys.map(k=>kv(ACLS[k],ba[k])).join(''):'<div class="muted">لسه مفيش</div>')+
+    (adv?kv('دفعات مقدمة للمتعاملين',adv,'','مستنية فواتير'):'')+kv('إجمالي الأصول',totA,'total');
+  const ps=partnersStat(),tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
+  $('bl-liab').innerHTML=`<div class="muted" style="margin:4px 0">الالتزامات</div>`+kv('مستحق للمتعاملين',owe)+
+    `<div class="muted" style="margin:12px 0 4px">حقوق الشركاء</div>`+ps.map(x=>kv(esc(x.p.name),x.eq,'',`رأس مال ${money(x.cap)} ${x.share<0?'−':'+'} ${money(Math.abs(x.share))} − مسحوبات ${money(x.wd)}`)).join('')+
+    kv('إجمالي الالتزامات وحقوق الشركاء',owe+ps.reduce((s,x)=>s+x.eq,0),'total')+
+    (Math.abs(tot-100)>0.01&&S.partners.length?`<p class="neg" style="font-size:13px">مجموع نسب الأرباح ${tot}% – لازم يكون 100% عشان الميزانية تتوازن</p>`:'');
+  // valuation table
+  if(!document.activeElement||!document.activeElement.classList.contains('vin')){
+  $('vl-table').innerHTML=keys.length?`<div class="rows">${keys.map(k=>{const d=mv(k)-ba[k];return `<div class="r" style="grid-template-columns:minmax(0,1fr) 9.5em"><span><div class="t">${ACLS[k]}</div><div class="s" style="white-space:normal">التكلفة ${money(ba[k])}${k==='preop'?' · مالهاش قيمة بيع، محسوبة صفر':''} · ${d>=0?'<span class="pos">ربح':'<span class="neg">خسارة'} ${money(Math.abs(d))}</span></div></span><input class="vin num" data-vk="${k}" type="number" inputmode="decimal" placeholder="${k==='preop'?'0':money(ba[k])}" value="${vals[k]??''}"></div>`}).join('')}</div>`+kv('إجمالي فرق التقييم',reval,'total'):'<div class="empty">سجّل تكاليف الأرض والبناء الأول</div>';}
+  $('vl-date').textContent=V.date?'آخر تحديث '+V.date:'';
+  const sh=x=>reval*(+x.p.share||0)/100;
+  $('vl-partners').innerHTML=ps.length?`<div class="cols" style="gap:10px">${ps.map(x=>`<div class="card"><b>${esc(x.p.name)}</b> <span class="pill">${eqMkt?Math.round((x.eq+sh(x))/eqMkt*1000)/10:0}% من قيمة الشركة</span><div class="kv"><span>حقوقه بالتكلفة</span>${fmt(x.eq)}</div><div class="kv"><span>نصيبه من فرق التقييم (${esc(x.p.share||0)}%)</span>${fmt(sh(x),sh(x)<0?'neg':'pos')}</div><div class="kv total"><span>حقوقه بالسعر السوقي</span>${fmt(x.eq+sh(x))}</div></div>`).join('')}</div>`:'<div class="empty">أضف الشركاء</div>';
+  // settlement
+  $('st-assign').innerHTML=keys.filter(k=>mv(k)>0).map(k=>`<div class="fld" style="margin:10px 0"><span class="l">${ACLS[k]} – ${money(mv(k))}</span><div class="chips"><button class="chip ${!asg[k]?'on':''}" data-asg="${k}:">يتباع</button>${S.partners.map(p=>`<button class="chip ${asg[k]===p.id?'on':''}" data-asg="${k}:${esc(p.id)}">ياخده ${esc(p.name)}</button>`).join('')}</div></div>`).join('')||'';
+  if(ps.length){
+    const sold=keys.filter(k=>!asg[k]||!byId('partners',asg[k])).reduce((s,k)=>s+mv(k),0),pool=cash+adv-owe+sold;
+    $('st-result').innerHTML=`<div class="kv"><span>الكاش المتاح للتوزيع <span class="muted">النقدية + الدفعات المقدمة − الالتزامات + الأصول اللي هتتباع</span></span>${fmt(pool)}</div>`+ps.map(x=>{const ent=x.eq+sh(x),took=keys.filter(k=>asg[k]===x.p.id).reduce((s,k)=>s+mv(k),0),c=ent-took;
+      return `<div class="card" style="margin-top:10px"><b>${esc(x.p.name)}</b><div class="kv"><span>حقه بالسعر السوقي</span>${fmt(ent)}</div>${took?`<div class="kv"><span>ياخد أصول: ${keys.filter(k=>asg[k]===x.p.id).map(k=>ACLS[k]).join('، ')}</span>${fmt(took)}</div>`:''}<div class="kv total"><span>${c>=0?'ياخد كاش':'يدفع فرق'}</span>${fmt(Math.abs(c),c>=0?'pos':'neg')}</div></div>`}).join('');
+  }else $('st-result').innerHTML='';
+}
+let vT;
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vk;if(!k)return;clearTimeout(vT);vT=setTimeout(()=>{const V=valDoc(),v=e.target.value;const values={...(V.values||{})};if(v==='')delete values[k];else values[k]=+v;put('settings',{...V,id:'valuation',values,assign:V.assign||{},date:today});if(local)return;},500)});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.vk){e.target.blur();renderBalance()}});
 function renderReports(){
   const ys=[...new Set([today.slice(0,4),...S.txns.map(t=>(t.date||'').slice(0,4)).filter(Boolean)])].sort().reverse();
   const cur=$('ry').value||today.slice(0,4);$('ry').innerHTML=ys.map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');
   const y=$('ry').value||cur,p=pl(y);
-  const byCat=(k,all)=>{const m={};S.txns.filter(t=>isCost(t,k)&&(all||(t.date||'').startsWith(y))).forEach(t=>m[t.cat||'أخرى']=(m[t.cat||'أخرى']||0)+(+t.amount||0));return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const byCat=(k,all,f)=>{const m={};S.txns.filter(t=>isCost(t,k)&&(!f||f(t))&&(all||(t.date||'').startsWith(y))).forEach(t=>m[t.cat||'أخرى']=(m[t.cat||'أخرى']||0)+(+t.amount||0));return Object.entries(m).sort((a,b)=>b[1]-a[1])};
   const list=(arr)=>{const tot=arr.reduce((s,x)=>s+x[1],0);return arr.length?arr.map(([c,v])=>`<div class="kv"><span>${esc(c)} <span class="muted">${Math.round(v/tot*100)}%</span></span>${fmt(v)}</div>`).join('')+`<div class="kv total"><span>الإجمالي</span>${fmt(tot)}</div>`:'<div class="empty">لسه مفيش بيانات</div>'};
-  const as=byCat('asset',true),at=as.reduce((s,x)=>s+x[1],0),et=byCat('expense',true).reduce((s,x)=>s+x[1],0);
+  const as=byCat('asset',true),at=as.reduce((s,x)=>s+x[1],0),pres=byCat('expense',true,isPre),pt=pres.reduce((s,x)=>s+x[1],0),et=byCat('expense',true,t=>!isPre(t)).reduce((s,x)=>s+x[1],0);
+  const o=opStart();
+  $('op-date').value=o||'';$('op-note').innerHTML=o?`المصاريف قبل <b>${esc(o)}</b> بتتحسب <b>مصاريف تحت التأسيس</b>: بتدخل في تكلفة المشروع ومش بتأثر على الأرباح. ${opManual()?'':'(التاريخ ده متاخد من أول تحصيل إيجار – تقدر تغيّره)'}`:'لسه مفيش تشغيل: كل المصاريف بتتحسب <b>تحت التأسيس</b> ومش بتأثر على الأرباح. أول ما تسجّل أول إيجار، التشغيل بيبدأ من تاريخه، أو حدد التاريخ بنفسك.';
   const owe=S.parties.reduce((s,q)=>s+Math.max(0,partyStat(q.id).bal),0),adv=S.parties.reduce((s,q)=>s+Math.max(0,-partyStat(q.id).bal),0);
-  $('r-cost').innerHTML=`<div class="kv"><span>الأرض والبناء</span>${fmt(at)}</div><div class="kv"><span>مصروفات التشغيل</span>${fmt(et)}</div><div class="kv total"><span>الإجمالي لحد النهارده</span>${fmt(at+et)}</div><div class="kv"><span class="muted">منها لسه ما اتدفعش للمقاولين</span>${fmt(owe)}</div><div class="kv"><span class="muted">دفعات مقدمة مستنية فواتير (مش محسوبة)</span>${fmt(adv)}</div>`;
+  $('r-cost').innerHTML=`<div class="kv"><span>الأرض والبناء</span>${fmt(at)}</div><div class="kv"><span>مصاريف تحت التأسيس</span>${fmt(pt)}</div><div class="kv total"><span>تكلفة المشروع (أصول + تأسيس)</span>${fmt(at+pt)}</div><div class="kv"><span>مصروفات التشغيل (من بداية التشغيل)</span>${fmt(et)}</div><div class="kv total"><span>الإجمالي لحد النهارده</span>${fmt(at+pt+et)}</div><div class="kv"><span class="muted">منها لسه ما اتدفعش للمقاولين</span>${fmt(owe)}</div><div class="kv"><span class="muted">دفعات مقدمة مستنية فواتير (مش محسوبة)</span>${fmt(adv)}</div>`;
   $('r-pl').innerHTML=`<div class="kv"><span>إيرادات الإيجار</span>${fmt(p.rent,'pos')}</div><div class="kv"><span>إيرادات أخرى</span>${fmt(p.inc,'pos')}</div><div class="kv"><span>المصروفات</span>${fmt(-p.exp)}</div><div class="kv total"><span>صافي الربح ${esc(y)}</span>${fmt(p.net)}</div>`;
   const ms=MONTHS.map((n,i)=>{const r=pl(y+'-'+pad2(i+1));return{n,i:r.rent+r.inc,e:r.exp}}),mx=Math.max(1,...ms.map(m=>Math.max(m.i,m.e)));
   $('r-months').innerHTML=ms.map(m=>`<div class="m"><span>${m.n}</span><div title="إيراد ${money(m.i)} / مصروف ${money(m.e)}"><div class="bar" style="width:${m.i/mx*100}%"></div><div class="bar e" style="width:${m.e/mx*100}%"></div></div></div>`).join('');
-  $('r-assets').innerHTML=list(as);$('r-exp').innerHTML=list(byCat('expense'));
-  const ps=partnersStat();$('r-partners').innerHTML=ps.length?ps.map(x=>`<div style="padding:6px 0 10px"><b>${esc(x.p.name)}</b> <span class="pill">${esc(x.p.share||0)}%</span><div class="kv"><span>رأس مال مدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>نصيبه من الأرباح</span>${fmt(x.share)}</div><div class="kv"><span>مسحوبات</span>${fmt(-x.wd)}</div><div class="kv total"><span>رصيده في الشركة</span>${fmt(x.eq)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>';
+  $('r-assets').innerHTML=list(as);$('r-exp').innerHTML=list(byCat('expense',false,t=>!isPre(t)));$('r-pre').innerHTML=list(pres);
+  const ps=partnersStat();$('r-partners').innerHTML=ps.length?ps.map(x=>`<div style="padding:6px 0 10px"><button class="btn sm noprint" data-partner="${esc(x.p.id)}" style="float:left">كشف حساب</button><b>${esc(x.p.name)}</b> <span class="pill">${esc(x.p.share||0)}%</span><div class="kv"><span>رأس المال المدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>${x.share<0?'نصيبه من الخسائر':'نصيبه من الأرباح'}</span>${fmt(x.share,x.share<0?'neg':'pos')}</div><div class="kv"><span>المسحوبات</span>${fmt(-x.wd)}</div><div class="kv total"><span>صافي حقوقه</span>${fmt(x.eq)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>';
 }
 $('ry').addEventListener('change',renderReports);
+$('op-date').addEventListener('change',e=>{const v=e.target.value;if(!v)return;put('settings',{id:'main',opStart:v});toast('بداية التشغيل: '+v)});
+$('op-auto').addEventListener('click',()=>{put('settings',{id:'main',opStart:''});toast('بداية التشغيل = أول تحصيل إيجار')});
 
 /* ================= sheet ================= */
 let stack=[];
@@ -559,17 +667,18 @@ const ENT={
  partners:{t:'شريك',f:[['name','الاسم','text'],['share','نسبة الأرباح %','number']],ref:t=>t.partner},
  accounts:{t:'حساب',f:[['name','اسم الحساب','text','بنك مصر – جاري'],['type','النوع','type']],ref:t=>t.acc||t.to},
  parties:{t:'متعامل',f:[['name','الاسم','text','مثلاً: م. أحمد – مكتب استشاري'],['trade','الصفة','role','أو اكتب صفة تانية'],['phone','التليفون','tel']],ref:t=>t.party},
- cats:{t:'بند',f:[['name','اسم البند','text','مثلاً: حراسة، رسوم نقابة…'],['group','يتحسب على','group']],ref:()=>null},
+ cats:{t:'بند',f:[['name','اسم البند','text','مثلاً: حراسة، رسوم نقابة…'],['group','يتحسب على','group'],['cls','تصنيفه في الميزانية (لبنود الأرض والبناء)','acls']],ref:()=>null},
  units:{t:'وحدة',f:[['name','اسم الوحدة','text','شقة 1 – الدور الأول'],['tenant','المستأجر','text'],['rent','الإيجار الشهري','number'],['start','بداية العقد','month']],ref:t=>t.unit}};
 function entityForm(type,id,onSaved,preset){return function(){
   const E=ENT[type],o=id?byId(type,id)||{}:{type:'bank',group:'expense',...(preset||{})};
   title((id?'تعديل ':'إضافة ')+E.t);backBtn(stack.length>1);
-  $('s-body').innerHTML=E.f.map(([k,l,ty,ph])=>ty==='role'?`<div class="fld"><span class="l">${l}</span><div class="chips" style="margin-bottom:8px">${ROLES.map(r=>`<button class="chip ${o[k]===r?'on':''}" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div><input id="e-${k}" value="${esc(o[k]??'')}" placeholder="${esc(ph||'')}"></div>`:ty==='group'?`<div class="fld"><span class="l">${l}</span><div class="chips">${Object.entries(GROUPS).map(([g,gl])=>`<button class="chip ${o.group===g?'on':''}" data-egroup="${g}">${gl}</button>`).join('')}</div></div>`:ty==='type'?`<div class="fld"><span class="l">${l}</span><div class="chips"><button class="chip ${o.type!=='cash'?'on':''}" data-etype="bank">بنك</button><button class="chip ${o.type==='cash'?'on':''}" data-etype="cash">خزينة نقدية</button></div></div>`
+  $('s-body').innerHTML=E.f.map(([k,l,ty,ph])=>ty==='acls'?`<div class="fld" id="acls-fld" ${o.group!=='asset'?'hidden':''}><span class="l">${l}</span><div class="chips">${Object.entries(ACLS).filter(([c])=>c!=='preop').map(([c,cl])=>`<button class="chip ${(o.cls||'building')===c?'on':''}" data-acls="${c}">${cl}</button>`).join('')}</div></div>`:ty==='role'?`<div class="fld"><span class="l">${l}</span><div class="chips" style="margin-bottom:8px">${ROLES.map(r=>`<button class="chip ${o[k]===r?'on':''}" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div><input id="e-${k}" value="${esc(o[k]??'')}" placeholder="${esc(ph||'')}"></div>`:ty==='group'?`<div class="fld"><span class="l">${l}</span><div class="chips">${Object.entries(GROUPS).map(([g,gl])=>`<button class="chip ${o.group===g?'on':''}" data-egroup="${g}">${gl}</button>`).join('')}</div></div>`:ty==='type'?`<div class="fld"><span class="l">${l}</span><div class="chips"><button class="chip ${o.type!=='cash'?'on':''}" data-etype="bank">بنك</button><button class="chip ${o.type==='cash'?'on':''}" data-etype="cash">خزينة نقدية</button></div></div>`
     :`<div class="fld"><span class="l">${l}</span><input id="e-${k}" type="${ty}" ${ty==='number'?'inputmode="decimal"':''} ${ty==='tel'?'inputmode="tel" dir="ltr"':''} value="${esc(o[k]??'')}" placeholder="${esc(ph||'')}"></div>`).join('')+`<div class="err" id="e-err"></div>`;
-  let etype=o.type||'bank',egroup=o.group||'expense';
+  let etype=o.type||'bank',egroup=o.group||'expense',ecls=o.cls||'building';
+  $('s-body').querySelectorAll('[data-acls]').forEach(b=>b.addEventListener('click',()=>{ecls=b.dataset.acls;$('s-body').querySelectorAll('[data-acls]').forEach(x=>x.classList.toggle('on',x===b))}));
   $('s-body').querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{$('e-trade').value=b.dataset.role;$('s-body').querySelectorAll('[data-role]').forEach(x=>x.classList.toggle('on',x===b))}));
   if($('e-trade'))$('e-trade').addEventListener('input',e=>$('s-body').querySelectorAll('[data-role]').forEach(x=>x.classList.toggle('on',x.dataset.role===e.target.value)));
-  $('s-body').querySelectorAll('[data-egroup]').forEach(b=>b.addEventListener('click',()=>{egroup=b.dataset.egroup;$('s-body').querySelectorAll('[data-egroup]').forEach(x=>x.classList.toggle('on',x===b))}));
+  $('s-body').querySelectorAll('[data-egroup]').forEach(b=>b.addEventListener('click',()=>{egroup=b.dataset.egroup;$('s-body').querySelectorAll('[data-egroup]').forEach(x=>x.classList.toggle('on',x===b));if($('acls-fld'))$('acls-fld').hidden=egroup!=='asset'}));
   $('s-body').querySelectorAll('[data-etype]').forEach(b=>b.addEventListener('click',()=>{etype=b.dataset.etype;$('s-body').querySelectorAll('[data-etype]').forEach(x=>x.classList.toggle('on',x===b))}));
   foot((id?`<button class="btn danger" id="e-del" style="flex:0 0 auto">${ic('del')}</button>`:'')+`<button class="btn primary" id="e-save">حفظ</button>`);
   setTimeout(()=>{const f=$('e-name');if(f&&!id&&matchMedia('(hover:hover)').matches)f.focus()},50);
@@ -578,7 +687,7 @@ function entityForm(type,id,onSaved,preset){return function(){
     const obj={id:id||uid(),name};
     if(type==='cats'){const dup=cats(egroup).includes(name)&&!(id&&o.name===name);if(dup){$('e-err').textContent='البند ده موجود';return}
       if(id&&o.name&&o.name!==name)S.txns.filter(t=>t.cat===o.name).forEach(t=>put('txns',{...t,cat:name}))}
-    E.f.forEach(([k,,ty])=>{if(k==='name')return;if(ty==='group')obj.group=egroup;else if(ty==='type')obj.type=etype;else if(ty==='number')obj[k]=+$('e-'+k).value||0;else obj[k]=$('e-'+k).value.trim()});
+    E.f.forEach(([k,,ty])=>{if(k==='name')return;if(ty==='acls'){if(egroup==='asset')obj.cls=ecls}else if(ty==='group')obj.group=egroup;else if(ty==='type')obj.type=etype;else if(ty==='number')obj[k]=+$('e-'+k).value||0;else obj[k]=$('e-'+k).value.trim()});
     if(type==='accounts')obj.type=etype;
     put(type,obj);
     if(onSaved){S[type].some(x=>x.id===obj.id)||S[type].push(obj);onSaved(obj.id);pop()}
@@ -599,13 +708,17 @@ document.addEventListener('click',e=>{
   if(d.close)closeSheet();
   if(d.go!==undefined){if(d.go==='txns'&&b.classList.contains('mlink')){$('q').value='';$('fa').value='';$('fk').value=d.fk||'';$('fm').value=d.fm||''}
     go(d.go);if(d.anchor){const el=$(d.anchor);if(el)setTimeout(()=>el.closest('.panel').scrollIntoView({behavior:'smooth',block:'start'}),60)}return}
-  if(d.new!==undefined){const pre={};if(d.partyPre)pre.party=d.partyPre;if(d.unitPre){pre.unit=d.unitPre;const u=byId('units',d.unitPre);if(u&&u.rent)pre.amount=String(u.rent)}
+  if(d.new!==undefined){const pre={};if(d.partyPre)pre.party=d.partyPre;if(d.partnerPre)pre.partner=d.partnerPre;if(d.unitPre){pre.unit=d.unitPre;const u=byId('units',d.unitPre);if(u&&u.rent)pre.amount=String(u.rent)}
     if(d.new==='bill'&&d.partyPre){const bal=partyStat(d.partyPre).bal;if(bal<0)pre.amount=String(Math.round(-bal*100)/100)}
     newTx(d.new,pre);return}
   if(d.add){openSheet(entityForm(d.add));return}
   if(d.edit){const [t,id]=d.edit.split(':');openSheet(entityForm(t,id));return}
   if(d.ptf!==undefined){ptFilter=d.ptf;renderParties();return}
+  if(d.asg){const [k,pid]=d.asg.split(':');const V=valDoc();const assign={...(V.assign||{})};if(pid)assign[k]=pid;else delete assign[k];put('settings',{...V,id:'valuation',values:V.values||{},assign,date:V.date||today});renderBalance();return}
   if(d.party){go('party',d.party);return}
+  if(d.partner){go('partner',d.partner);return}
+  if(d.print){try{window.print()}catch(e){}return}
+  if(d.copystmt){copyStmt();return}
   if(d.tx){const t=byId('txns',d.tx);if(t)editTx(t);return}
   if(!W)return;
   if(d.kind){W.kind=d.kind;W.cat='';W.step=W.id&&parseFloat(W.amount)>0?3:2;wizard();return}
