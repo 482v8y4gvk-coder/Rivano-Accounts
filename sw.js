@@ -1,5 +1,5 @@
 // غيّر رقم النسخة ده كل ما ترفع تعديل على البرنامج عشان الأجهزة تاخد النسخة الجديدة
-const CACHE = 'acc-v9';
+const CACHE = 'acc-v11';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // مكتبات Firebase والخطوط: من الكاش الأول
-  if (url.pathname.startsWith('/firebasejs/') || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+  if (url.pathname.startsWith('/firebasejs/') || url.hostname === 'cdnjs.cloudflare.com' || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => {
       const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
     })));
