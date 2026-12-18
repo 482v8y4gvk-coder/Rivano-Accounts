@@ -166,8 +166,9 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
     <div class="actions noprint" id="pr-actions"></div></div>
   <div class="grid" id="pr-metrics"></div>
   <div class="cols">
-    <div class="panel"><h3>حساب رأس المال <span class="muted">ثابت</span></h3><div class="rows" id="pr-cap"></div></div>
-    <div class="panel"><h3>جاري الشريك <span class="muted">المسحوبات والأرباح واللي دفعه من جيبه</span></h3><div class="rows" id="pr-cur"></div></div>
+    <div class="panel"><h3>حساب رأس المال <span class="muted">اللي دفعه في المشروع</span></h3><div class="rows" id="pr-cap"></div></div>
+    <div class="panel"><h3>جاري المسحوبات</h3><div class="rows" id="pr-cur"></div></div>
+    <div class="panel"><h3>الأرباح والمستحق له <span class="muted">المسحوبات بتتخصم من أرباحه</span></h3><div id="pr-pl"></div></div>
     <div class="panel"><h3>الملخص</h3><div id="pr-sum"></div></div>
   </div>
 </section>
@@ -382,10 +383,10 @@ const opManual=()=>!!S.settings.find(x=>x.id==='main'&&x.opStart);
 const isPre=t=>isCost(t,'expense')&&(()=>{const o=opStart();return !o||(t.date||'')<o})();
 function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>t.kind==='income'&&m(t)),exp=sum(t=>isCost(t,'expense')&&!isPre(t)&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
 function partnersStat(){const net=pl().net;return S.partners.map(p=>{
-  const cap=sum(t=>t.kind==='capital'&&t.partner===p.id),pk=sum(t=>pocket(t)&&t.partner===p.id),wd=sum(t=>t.kind==='withdraw'&&t.partner===p.id),share=net*(+p.share||0)/100;
-  const cur=pk+share-wd,paid=cap+pk-wd;return{p,cap,pk,wd,share,cur,paid,eq:cap+cur}})}
-function settle(){const ps=partnersStat(),tot=ps.reduce((s,x)=>s+x.paid,0),shTot=ps.reduce((s,x)=>s+(+x.p.share||0),0)||1;
-  return ps.map(x=>{const due=tot*(+x.p.share||0)/shTot;return{...x,due,diff:x.paid-due}})}
+  const pk=sum(t=>pocket(t)&&t.partner===p.id),cap=sum(t=>t.kind==='capital'&&t.partner===p.id)+pk,wd=sum(t=>t.kind==='withdraw'&&t.partner===p.id),share=net*(+p.share||0)/100;
+  return{p,cap,pk,wd,share,due:share-wd,eq:cap+share-wd}})}
+function settle(){const ps=partnersStat(),tot=ps.reduce((s,x)=>s+x.cap,0),shTot=ps.reduce((s,x)=>s+(+x.p.share||0),0)||1;
+  return ps.map(x=>{const exp=tot*(+x.p.share||0)/shTot;return{...x,exp,diff:x.cap-exp}})}
 function partyStat(id){const billed=sum(t=>t.kind==='bill'&&t.party===id),paid=sum(t=>t.kind==='payment'&&t.party===id);return{billed,paid,bal:billed-paid}}
 const monthsBetween=(a,b)=>{if(!a)return 0;const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return Math.max(0,(y2-y1)*12+(m2-m1)+1)};
 function unitStat(u){const exp=monthsBetween(u.start,thisMonth)*(+u.rent||0),got=sum(t=>t.kind==='rent'&&t.unit===u.id);return{exp,got,due:exp-got}}
@@ -476,7 +477,7 @@ function render(){
   const b=balances(),cash=Object.values(b).reduce((s,x)=>s+x,0);
   const owe=S.parties.reduce((s,p)=>s+Math.max(0,partyStat(p.id).bal),0);
   $('today').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  $('metrics').innerHTML=metric('النقدية (بنوك + خزينة)',cash,'',true,'data-go="accounts"')+metric('صافي اللي دفعه الشركاء',sum(t=>t.kind==='capital')+sum(pocket)-sum(t=>t.kind==='withdraw'),'',false,'data-go="partners"')+metric('تكلفة الأرض والبناء',sum(t=>isCost(t,'asset')),'',false,'data-go="reports" data-anchor="r-assets"')+metric('باقي للمتعاملين',owe,owe>0?'neg':'',false,'data-go="parties"');
+  $('metrics').innerHTML=metric('النقدية (بنوك + خزينة)',cash,'',true,'data-go="accounts"')+metric('رأس المال المدفوع',sum(t=>t.kind==='capital')+sum(pocket),'',false,'data-go="partners"')+metric('تكلفة الأرض والبناء',sum(t=>isCost(t,'asset')),'',false,'data-go="reports" data-anchor="r-assets"')+metric('باقي للمتعاملين',owe,owe>0?'neg':'',false,'data-go="parties"');
   $('quick').innerHTML=['expense','payment','bill','rent','capital','transfer'].map(k=>`<button class="qbtn" data-new="${k}"><span class="ic ${KM[k].c}">${ic(KM[k].ic)}</span>${KM[k].l}</button>`).join('');
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
@@ -510,25 +511,22 @@ function renderPartner(){
   const all=partnersStat(),x=all.find(y=>y.p.id===p.id),totCap=all.reduce((s,y)=>s+y.cap,0),pct=totCap?Math.round(x.cap/totCap*1000)/10:0;
   $('pr-name').textContent=p.name;$('pr-sub').textContent=`نسبة الأرباح ${p.share||0}% · نسبته من رأس المال ${pct}%`;
   $('pr-actions').innerHTML=`<button class="btn primary" data-new="capital" data-partner-pre="${esc(p.id)}">+ رأس مال</button><button class="btn" data-new="withdraw" data-partner-pre="${esc(p.id)}">+ مسحوبات</button><button class="btn" data-copystmt="1">نسخ الكشف</button><button class="btn" data-print="1">طباعة / PDF</button><button class="btn" data-edit="partners:${esc(p.id)}" aria-label="تعديل">${ic('edit')}</button>`;
-  const curTxt=v=>v>0.004?'دائن – ليه عند الشركة':v<-0.004?'مدين – عليه للشركة':'متساوي';
-  $('pr-metrics').innerHTML=metric('رأس المال',x.cap)+`<div class="card"><div class="metric-label">جاري الشريك</div><div class="metric">${fmt(x.cur)}</div><div class="muted">${curTxt(x.cur)}</div></div>`+`<div class="card"><div class="metric-label">صافي اللي دفعه فعلاً</div><div class="metric big">${fmt(x.paid)}</div><div class="muted">رأس المال + من جيبه − المسحوبات</div></div>`+metric('صافي حقوقه',x.eq);
-  const row=(t,v,run,what,icn)=>`<button class="r" data-tx="${esc(t.id)}"><span class="ic ${v<0?'out':'in'}">${ic(icn)}</span><span><div class="t">${esc(what)}</div><div class="s">${esc(t.date)}${t.acc?' · '+nm('accounts',t.acc):''}${t.note?' · '+esc(t.note):''}</div></span><span class="a"><span class="num ${v<0?'neg':'pos'}">${v<0?'−':'+'}${money(Math.abs(v))}</span><small>الرصيد ${money(run)}</small></span></button>`;
+  const dueL=x.due>=-0.004?'المستحق له من الأرباح':'مسحوب زيادة عن أرباحه';
+  $('pr-metrics').innerHTML=`<div class="card"><div class="metric-label">رأس المال المدفوع</div><div class="metric big">${fmt(x.cap)}</div><div class="muted">${pct}% من رأس مال الشركة</div></div>`+metric(x.share<0?'نصيبه من الخسائر':'نصيبه من الأرباح',x.share,x.share<0?'neg':'pos')+metric('جاري المسحوبات',x.wd,'neg')+`<div class="card"><div class="metric-label">${dueL}</div><div class="metric">${fmt(Math.abs(x.due),x.due<-0.004?'neg':'pos')}</div><div class="muted">الأرباح − المسحوبات</div></div>`;
+  const row=(t,v,run,what,icn)=>`<button class="r" data-tx="${esc(t.id)}"><span class="ic ${v<0?'out':'in'}">${ic(icn)}</span><span><div class="t">${esc(what)}</div><div class="s">${esc(t.date)}${t.acc?' · '+nm('accounts',t.acc):''}${t.note?' · '+esc(t.note):''}</div></span><span class="a"><span class="num ${v<0?'neg':'pos'}">${v<0?'−':'+'}${money(Math.abs(v))}</span><small>الإجمالي ${money(Math.abs(run))}</small></span></button>`;
   const by=f=>S.txns.filter(t=>t.partner===p.id&&f(t)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0));
   stmtRows=[['حساب رأس المال']];let run=0;
-  const capRows=by(t=>t.kind==='capital').map(t=>{run+=+t.amount;stmtRows.push([t.date,'رأس مال',+t.amount,run,t.note||'']);return row(t,+t.amount,run,'دفع رأس مال','users')});
-  $('pr-cap').innerHTML=(capRows.length?capRows.reverse().join(''):empty('لسه مفيش رأس مال'))+`<div class="kv total"><span>إجمالي رأس المال</span>${fmt(x.cap)}</div>`;
-  stmtRows.push(['','إجمالي رأس المال',x.cap,'',''],[],['جاري الشريك']);
-  // current account: pocket payments (+), withdrawals (−), yearly P&L share (±)
-  const items=by(t=>t.kind==='withdraw'||pocket(t)).map(t=>({d:t.date,at:t.at||0,v:t.kind==='withdraw'?-t.amount:+t.amount,t}));
+  const capRows=by(t=>t.kind==='capital'||pocket(t)).map(t=>{run+=+t.amount;const what=t.kind==='capital'?'دفع رأس مال':'دفع من جيبه: '+(byId('parties',t.party)?.name||t.cat||KM[t.kind].l);stmtRows.push([t.date,what,+t.amount,run,t.note||'']);return row(t,+t.amount,run,what,t.kind==='capital'?'users':'cash')});
+  $('pr-cap').innerHTML=(capRows.length?capRows.reverse().join(''):empty('لسه مفيش رأس مال'))+`<div class="kv total"><span>إجمالي رأس المال المدفوع</span>${fmt(x.cap)}</div>`;
+  stmtRows.push(['','إجمالي رأس المال المدفوع',x.cap,'',''],[],['جاري المسحوبات']);run=0;
+  const wdRows=by(t=>t.kind==='withdraw').map(t=>{run+=+t.amount;stmtRows.push([t.date,'مسحوبات',-t.amount,run,t.note||'']);return row(t,-t.amount,-run,'مسحوبات','wallet')});
+  $('pr-cur').innerHTML=(wdRows.length?wdRows.reverse().join(''):empty('مفيش مسحوبات'))+`<div class="kv total"><span>إجمالي المسحوبات</span>${fmt(-x.wd)}</div>`;
+  stmtRows.push(['','إجمالي المسحوبات',-x.wd,'',''],[],['الأرباح']);
   const years=[...new Set(S.txns.map(t=>(t.date||'').slice(0,4)).filter(Boolean))].sort();
-  years.forEach(y=>{const n=pl(y).net*(+p.share||0)/100;if(Math.abs(n)>0.004)items.push({d:y+'-12-31',at:9e15,v:n,y})});
-  items.sort((a,b)=>a.d.localeCompare(b.d)||a.at-b.at);run=0;
-  const curRows=items.map(it=>{run+=it.v;
-    if(it.y){stmtRows.push([it.y,it.v<0?'نصيبه من خسارة '+it.y:'نصيبه من ربح '+it.y,it.v,run,'']);return `<div class="r"><span class="ic ${it.v<0?'out':'in'}">${ic('chart')}</span><span><div class="t">${it.v<0?'نصيبه من خسارة':'نصيبه من ربح'} ${esc(it.y)}</div><div class="s">صافي الشركة ${money(pl(it.y).net)} × ${esc(p.share||0)}%</div></span><span class="a"><span class="num ${it.v<0?'neg':'pos'}">${it.v<0?'−':'+'}${money(Math.abs(it.v))}</span><small>الرصيد ${money(run)}</small></span></div>`}
-    const t=it.t,what=t.kind==='withdraw'?'مسحوبات':'دفع من جيبه: '+(byId('parties',t.party)?.name||t.cat||KM[t.kind].l);stmtRows.push([t.date,what,it.v,run,t.note||'']);return row(t,it.v,run,what,t.kind==='withdraw'?'wallet':'cash')});
-  $('pr-cur').innerHTML=(curRows.length?curRows.reverse().join(''):empty('مفيش حركات'))+`<div class="kv total"><span>رصيد الجاري</span><span>${fmt(x.cur)} <span class="muted">${curTxt(x.cur)}</span></span></div>`;
-  stmtRows.push(['','رصيد جاري الشريك',x.cur,'',''],[],['','صافي اللي دفعه فعلاً',x.paid,'',''],['','صافي حقوقه',x.eq,'','']);
-  $('pr-sum').innerHTML=`<div class="kv"><span>رأس المال</span>${fmt(x.cap)}</div><div class="kv"><span>+ دفعه من جيبه</span>${fmt(x.pk)}</div><div class="kv"><span>− المسحوبات</span>${fmt(-x.wd)}</div><div class="kv total"><span>صافي اللي دفعه فعلاً</span>${fmt(x.paid)}</div><div class="kv"><span>${x.share<0?'− نصيبه من الخسائر':'+ نصيبه من الأرباح'}</span>${fmt(x.share)}</div><div class="kv total"><span>صافي حقوقه في الشركة</span>${fmt(x.eq)}</div><button class="btn sm noprint" data-go="partners" style="margin-top:10px">التسوية بين الشركاء ‹</button>`;
+  const yr=years.map(y=>{const n=pl(y).net*(+p.share||0)/100;if(Math.abs(n)<0.005)return'';stmtRows.push([y,n<0?'نصيبه من الخسارة':'نصيبه من الربح',n,'','']);return `<div class="kv"><span>${n<0?'خسارة':'ربح'} ${esc(y)} <span class="muted">صافي الشركة ${money(pl(y).net)} × ${esc(p.share||0)}%</span></span>${fmt(n,n<0?'neg':'pos')}</div>`}).join('');
+  $('pr-pl').innerHTML=(yr||'<div class="muted" style="padding:8px 0">لسه مفيش أرباح</div>')+`<div class="kv"><span>إجمالي ${x.share<0?'الخسائر':'الأرباح'}</span>${fmt(x.share,x.share<0?'neg':'pos')}</div><div class="kv"><span>− جاري المسحوبات</span>${fmt(-x.wd)}</div><div class="kv total"><span>${dueL}</span>${fmt(Math.abs(x.due),x.due<-0.004?'neg':'pos')}</div>`+(x.due<-0.004?`<div class="notice">الشريك سحب أكتر من أرباحه بـ ${money(-x.due)}. الفرق ده هيتخصم من أرباحه الجاية، أو يرجّعه للشركة.</div>`:'');
+  stmtRows.push(['','إجمالي الأرباح',x.share,'',''],['','− المسحوبات',-x.wd,'',''],['',dueL,x.due,'',''],[],['','صافي حقوقه (رأس المال + المستحق)',x.eq,'','']);
+  $('pr-sum').innerHTML=`<div class="kv"><span>رأس المال المدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>${x.due<0?'− مسحوب زيادة عن أرباحه':'+ المستحق له من الأرباح'}</span>${fmt(x.due)}</div><div class="kv total"><span>صافي حقوقه في الشركة</span>${fmt(x.eq)}</div><button class="btn sm noprint" data-go="partners" style="margin-top:10px">التسوية بين الشركاء ‹</button>`;
 }
 async function copyStmt(){const p=byId('partners',partnerOpen);if(!p)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const txt=[['كشف حساب الشريك: '+p.name],['التاريخ','البيان','المبلغ','الرصيد','ملاحظة'],...stmtRows].map(r=>r.map(q).join(',')).join('\n');
@@ -551,14 +549,15 @@ function renderAccounts(){const b=balances();
   $('acc-list').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'} · ${S.txns.filter(t=>t.acc===a.id||t.to===a.id).length} حركة</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join('')+`<div class="kv total" style="padding:12px 4px 0"><span>الإجمالي</span>${fmt(Object.values(b).reduce((s,x)=>s+x,0))}</div>`:empty('أضف حساباتك البنكية والخزينة',`<button class="btn primary" data-add="accounts">+ حساب</button>`)}
 function renderPartners(){const tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
   $('ps-sub').innerHTML=S.partners.length&&Math.abs(tot-100)>0.01?`<span class="neg">مجموع نسب الأرباح ${tot}% – لازم يكون 100%</span>`:'رأس المال ونسب الأرباح';
-  $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-partner="${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">رأس مال ${money(x.cap)} · جاري ${x.cur<0?'−':''}${money(Math.abs(x.cur))} · مسحوبات ${money(x.wd)}</div></span><span class="a">${fmt(x.paid)}<small>صافي اللي دفعه</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`);
-  const st=settle(),tp=st.reduce((s,x)=>s+x.paid,0);
+  $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-partner="${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">${x.share<0?'خسائر':'أرباح'} ${money(Math.abs(x.share))} · مسحوبات ${money(x.wd)} · ${x.due<-0.004?'<span class="neg">مسحوب زيادة '+money(-x.due)+'</span>':'مستحق له '+money(x.due)}</div></span><span class="a">${fmt(x.cap)}<small>رأس المال المدفوع</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`);
+  const st=settle(),tc=st.reduce((s,x)=>s+x.cap,0);
   if(st.length<2){$('ps-settle').innerHTML='<div class="empty">التسوية بتظهر لما يكون فيه شريكين أو أكتر</div>';return}
   const over=st.filter(x=>x.diff>0.5).sort((a,b)=>b.diff-a.diff),under=st.filter(x=>x.diff<-0.5).sort((a,b)=>a.diff-b.diff);
   const moves=[];{const o=over.map(x=>({n:x.p.name,v:x.diff})),u=under.map(x=>({n:x.p.name,v:-x.diff}));let i=0,j=0;while(i<o.length&&j<u.length){const m=Math.min(o[i].v,u[j].v);moves.push([u[j].n,o[i].n,m]);o[i].v-=m;u[j].v-=m;if(o[i].v<0.5)i++;if(u[j].v<0.5)j++}}
-  $('ps-settle').innerHTML=`<p class="muted" style="margin:0 0 8px">صافي اللي دفعه كل شريك (رأس مال + من جيبه − مسحوبات) مقارنة بنصيبه حسب نسبته من إجمالي ${money(tp)}</p>`+
-    st.map(x=>`<div class="kv"><span><b>${esc(x.p.name)}</b> <span class="muted">دفع ${money(x.paid)} · المفروض ${money(x.due)} (${esc(x.p.share||0)}%)</span></span>${Math.abs(x.diff)<0.5?'<span class="pill ok">متساوي</span>':x.diff>0?`<span class="pill ok">دافع زيادة ${money(x.diff)}</span>`:`<span class="pill bad">ناقص عليه ${money(-x.diff)}</span>`}</div>`).join('')+
-    (moves.length?`<div class="notice"><b>علشان تتساووا:</b><br>${moves.map(([a,b,m])=>`${esc(a)} يدفع ${money(m)} – للشركة أو لـ ${esc(b)}`).join('<br>')}</div>`:'<div class="notice">الشركاء متساويين حسب نسبهم ✓</div>');}
+  $('ps-settle').innerHTML=`<div class="muted" style="margin:0 0 6px"><b>رأس المال:</b> اللي دفعه كل شريك مقارنة بنسبته من إجمالي ${money(tc)}</div>`+
+    st.map(x=>`<div class="kv"><span><b>${esc(x.p.name)}</b> <span class="muted">دفع ${money(x.cap)} · المفروض ${money(x.exp)} (${esc(x.p.share||0)}%)</span></span>${Math.abs(x.diff)<0.5?'<span class="pill ok">متساوي</span>':x.diff>0?`<span class="pill ok">دافع زيادة ${money(x.diff)}</span>`:`<span class="pill bad">ناقص عليه ${money(-x.diff)}</span>`}</div>`).join('')+
+    (moves.length?`<div class="notice"><b>علشان رأس المال يتساوى:</b><br>${moves.map(([a,b,m])=>`${esc(a)} يدفع ${money(m)} – للشركة أو لـ ${esc(b)}`).join('<br>')}</div>`:'<div class="notice">رأس المال متساوي حسب النسب ✓</div>')+
+    `<div class="muted" style="margin:14px 0 6px"><b>الأرباح بعد المسحوبات:</b></div>`+st.map(x=>`<div class="kv"><span><b>${esc(x.p.name)}</b> <span class="muted">${x.share<0?'خسارة':'ربح'} ${money(Math.abs(x.share))} − مسحوبات ${money(x.wd)}</span></span>${x.due<-0.004?`<span class="pill bad">سحب زيادة ${money(-x.due)}</span>`:`<span class="pill ok">مستحق له ${money(x.due)}</span>`}</div>`).join('');}
 function renderCats(){
   $('cats-list').innerHTML=Object.entries(GROUPS).map(([g,gl])=>`<div class="panel"><h3>${gl}</h3><div class="rows">${cats(g).map(n=>{const c=S.cats.find(x=>x.group===g&&x.name===n),used=S.txns.filter(t=>t.cat===n).length;
     return c?`<button class="r" data-edit="cats:${esc(c.id)}"><span class="ic mid">${ic('edit')}</span><span><div class="t">${esc(n)}</div><div class="s">بندك · ${used} حركة</div></span><span></span></button>`
@@ -582,7 +581,7 @@ function renderBalance(){
     (adv?kv('دفعات مقدمة للمتعاملين',adv,'','مستنية فواتير'):'')+kv('إجمالي الأصول',totA,'total');
   const ps=partnersStat(),tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
   $('bl-liab').innerHTML=`<div class="muted" style="margin:4px 0">الالتزامات</div>`+kv('مستحق للمتعاملين',owe)+
-    `<div class="muted" style="margin:12px 0 4px">حقوق الشركاء</div>`+ps.map(x=>kv(esc(x.p.name),x.eq,'',`رأس مال ${money(x.cap)} + جاري ${x.cur<0?'(−'+money(-x.cur)+')':money(x.cur)}`)).join('')+
+    `<div class="muted" style="margin:12px 0 4px">حقوق الشركاء</div>`+ps.map(x=>kv(esc(x.p.name),x.eq,'',`رأس مال ${money(x.cap)} ${x.due<0?'− مسحوب زيادة '+money(-x.due):'+ أرباح مستحقة '+money(x.due)}`)).join('')+
     kv('إجمالي الالتزامات وحقوق الشركاء',owe+ps.reduce((s,x)=>s+x.eq,0),'total')+
     (Math.abs(tot-100)>0.01&&S.partners.length?`<p class="neg" style="font-size:13px">مجموع نسب الأرباح ${tot}% – لازم يكون 100% عشان الميزانية تتوازن</p>`:'');
   // valuation table
@@ -632,7 +631,7 @@ function renderReports(){
    $('r-assets').innerHTML=as.length?Object.keys(ACLS).filter(k=>groups[k]).map(k=>{const st=groups[k].reduce((s,x)=>s+x[1],0);
      return `<div class="kv" style="font-weight:700;border-bottom:0;padding-top:14px"><span>${ACLS[k]}</span>${fmt(st)}</div><div class="rows">${groups[k].map(([c,v])=>`<button class="r" data-catv="${esc(c)}" style="grid-template-columns:minmax(0,1fr) auto auto;padding:9px 4px"><span class="t" style="font-weight:500">${esc(c)} <span class="muted">${Math.round(v/at*100)}%</span></span>${fmt(v)}<span class="chev">‹</span></button>`).join('')}</div>`}).join('')+
      `<div class="kv total"><span>الإجمالي</span>${fmt(at)}</div>`+(adv?`<div class="notice">فيه دفعات مقدمة ${money(adv)} لمتعاملين لسه مستنية فواتير، ومش داخلة في الأرقام دي لحد ما تقفلها بالفاتورة.</div>`:''):'<div class="empty">لسه مفيش تكاليف</div>'}$('r-exp').innerHTML=list(byCat('expense',false,t=>!isPre(t)));$('r-pre').innerHTML=list(pres);
-  const ps=partnersStat();$('r-partners').innerHTML=ps.length?ps.map(x=>`<div style="padding:6px 0 10px"><button class="btn sm noprint" data-partner="${esc(x.p.id)}" style="float:left">كشف حساب</button><b>${esc(x.p.name)}</b> <span class="pill">${esc(x.p.share||0)}%</span><div class="kv"><span>رأس المال</span>${fmt(x.cap)}</div><div class="kv"><span>جاري الشريك</span>${fmt(x.cur)}</div><div class="kv"><span>صافي اللي دفعه فعلاً</span>${fmt(x.paid)}</div><div class="kv total"><span>صافي حقوقه</span>${fmt(x.eq)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>';
+  const ps=partnersStat();$('r-partners').innerHTML=ps.length?ps.map(x=>`<div style="padding:6px 0 10px"><button class="btn sm noprint" data-partner="${esc(x.p.id)}" style="float:left">كشف حساب</button><b>${esc(x.p.name)}</b> <span class="pill">${esc(x.p.share||0)}%</span><div class="kv"><span>رأس المال المدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>${x.share<0?'نصيبه من الخسائر':'نصيبه من الأرباح'}</span>${fmt(x.share,x.share<0?'neg':'pos')}</div><div class="kv"><span>− جاري المسحوبات</span>${fmt(-x.wd)}</div><div class="kv"><span>${x.due<0?'مسحوب زيادة عن أرباحه':'المستحق له من الأرباح'}</span>${fmt(x.due)}</div><div class="kv total"><span>صافي حقوقه</span>${fmt(x.eq)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>';
 }
 $('ry').addEventListener('change',renderReports);
 $('op-date').addEventListener('change',e=>{const v=e.target.value;if(!v)return;put('settings',{id:'main',opStart:v});toast('بداية التشغيل: '+v)});
