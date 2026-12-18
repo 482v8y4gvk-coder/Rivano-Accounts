@@ -236,8 +236,18 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 </section>
 
 <section class="page" id="p-backup" hidden>
-  <div class="topline"><div><h2>نسخة احتياطية</h2><div class="muted">انسخ البيانات واحفظها، أو استعِد نسخة سابقة</div></div></div>
-  <div class="panel" style="margin-top:0">
+  <div class="topline"><div><h2>استيراد ونسخ احتياطي</h2><div class="muted">دخّل حساباتك القديمة من إكسل، أو احفظ نسخة من البيانات</div></div></div>
+  <div class="panel" style="margin-top:0"><h3>إدخال الحسابات القديمة من إكسل</h3>
+    <ol style="margin:0 0 12px;padding-inline-start:20px;line-height:1.9">
+      <li>ضيف الأول في البرنامج: البنوك والخزينة، والشركاء، والوحدات.</li>
+      <li>نزّل القالب: فيه كل الأسماء من البرنامج كاختيارات (حسابات، متعاملين، بنود…).</li>
+      <li>املاه في Excel أو Numbers، صف لكل حركة، واختار من القوائم.</li>
+      <li>ارفعه هنا، وراجع الحركات قبل ما تتسجل.</li>
+    </ol>
+    <div class="actions"><button class="btn primary" id="xl-tpl">تنزيل قالب إكسل</button><label class="btn" style="cursor:pointer">رفع ملف إكسل<input type="file" id="xl-file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label></div>
+    <div class="muted" style="margin-top:8px">لو ضفت حساب أو شريك أو وحدة جديدة، نزّل القالب تاني عشان يظهر في الاختيارات.</div>
+  </div>
+  <div class="panel"><h3>نسخة احتياطية</h3>
     <div class="actions"><button class="btn" id="bk-json">نسخ كل البيانات (JSON)</button><button class="btn" id="bk-csv">نسخ الحركات للإكسل (CSV)</button></div>
     <textarea id="bk" rows="5" style="margin-top:12px" placeholder="للاستعادة: الصق هنا نسخة JSON"></textarea>
     <div class="actions" style="margin-top:10px"><button class="btn danger" id="bk-restore">استعادة من النص</button></div>
@@ -427,7 +437,7 @@ $('l-reset').addEventListener('click',async()=>{const em=$('l-email').value.trim
 $('logout').addEventListener('click',()=>{if(au)au.signOut(auth)});
 
 /* ================= navigation ================= */
-const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['balance','الميزانية والتقييم','bank'],['backup','نسخة احتياطية','save']];
+const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['balance','الميزانية والتقييم','bank'],['backup','استيراد ونسخ احتياطي','save']];
 $('side').innerHTML=`<button class="newbtn" data-new="">${ic('plus')} حركة جديدة</button>`+NAV.map(([k,l,i])=>`<button class="navbtn" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 $('tabbar').innerHTML=[['home','الرئيسية','dash'],['txns','الحركات','list']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('')+
   `<button class="tab plus" data-new="" aria-label="حركة جديدة"><span class="c">${ic('plus')}</span></button>`+
@@ -781,6 +791,7 @@ document.addEventListener('click',e=>{
   if(d.catv!==undefined){go('cat',d.catv);return}
   if(d.print){printPage();return}
   if(d.sharepdf){sharePDF();return}
+  if(d.doimport){doImport();return}
   if(d.copystmt){copyStmt();return}
   if(d.tx){const t=byId('txns',d.tx);if(t)editTx(t);return}
   if(!W)return;
@@ -796,7 +807,129 @@ document.addEventListener('click',e=>{
   if(d.wdel){delTx(b);return}
 });
 
+/* ================= Excel template + import ================= */
+const XL_COLS=[['date','التاريخ',13],['kind','النوع',20],['amount','المبلغ',14],['acc','الحساب (منين / فين)',26],['to','إلى حساب (للتحويل)',20],['party','المتعامل (لمين)',24],['partner','الشريك',16],['cat','البند',26],['unit','الوحدة',18],['month','عن شهر (للإيجار)',16],['note','البيان / ملاحظة',40]];
+const XL_KIND_ALIAS={'دفعة لمقاول':'payment','فاتورة مقاول':'bill','فاتورة':'bill','دفعة':'payment','إيجار':'rent','ايجار':'rent','مسحوبات':'withdraw'};
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const [name,str] of files){const nb=enc.encode(name),d=enc.encode(str),crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,d);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+d.length}
+  const cs=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colL=i=>String.fromCharCode(65+i);
+const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+function sheetXml(rows,{cols,rtl=true,freeze=false,valid=''}={}){
+  const cell=(v,ci,ri,st)=>{const r=colL(ci)+(ri+1);if(v===''||v==null)return st?`<c r="${r}" s="${st}"/>`:'';if(typeof v==='number')return`<c r="${r}"${st?` s="${st}"`:''}><v>${v}</v></c>`;return`<c r="${r}" t="inlineStr"${st?` s="${st}"`:''}><is><t xml:space="preserve">${xe(v)}</t></is></c>`};
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet ${NS}><sheetViews><sheetView ${rtl?'rightToLeft="1" ':''}workbookViewId="0">${freeze?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>${cols?`<cols>${cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w}"${c.s?` style="${c.s}"`:''} customWidth="1"/>`).join('')}</cols>`:''}<sheetData>${rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>cell(v&&v.v!==undefined?v.v:v,ci,ri,v&&v.s)).join('')}</row>`).join('')}</sheetData>${valid}<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`}
+function buildTemplate(){
+  const kinds=Object.values(KM).map(k=>k.l);
+  const accs=[...S.accounts.map(a=>a.name),...S.partners.map(p=>'من جيب '+p.name)];
+  const lists=[['الأنواع',kinds],['الحسابات',accs],['إلى حساب',S.accounts.map(a=>a.name)],['المتعاملين',S.parties.map(p=>p.name)],['الشركاء',S.partners.map(p=>p.name)],['البنود',[...cats('asset'),...cats('expense'),...cats('income')]],['الوحدات',S.units.map(u=>u.name)]];
+  const N=500,maxLen=Math.max(...lists.map(l=>l[1].length));
+  const lrows=[lists.map(l=>({v:l[0],s:1}))];for(let i=0;i<maxLen;i++)lrows.push(lists.map(l=>l[1][i]??''));
+  const names=['L_kind','L_acc','L_to','L_party','L_partner','L_cat','L_unit'];
+  const defs=names.map((n,i)=>`<definedName name="${n}">'القوائم'!$${colL(i)}$2:$${colL(i)}$${N}</definedName>`).join('');
+  const dv=(sq,f)=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="اختيار من القائمة" error="اختار من القائمة، أو ضيف الاسم في ورقة القوائم" sqref="${sq}"><formula1>${f}</formula1></dataValidation>`;
+  const R=2000,valid=`<dataValidations count="9"><dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="اكتب تاريخ صحيح" sqref="A2:A${R}"><formula1>1</formula1></dataValidation>${dv('B2:B'+R,'L_kind')}<dataValidation type="decimal" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="المبلغ لازم يكون رقم أكبر من صفر" sqref="C2:C${R}"><formula1>0</formula1></dataValidation>${dv('D2:D'+R,'L_acc')}${dv('E2:E'+R,'L_to')}${dv('F2:F'+R,'L_party')}${dv('G2:G'+R,'L_partner')}${dv('H2:H'+R,'L_cat')}${dv('I2:I'+R,'L_unit')}</dataValidations>`;
+  const main=sheetXml([XL_COLS.map(c=>({v:c[1],s:1}))],{cols:XL_COLS.map((c,i)=>({w:c[2],s:i===0?2:i===2?3:0})),freeze:true,valid});
+  const lst=sheetXml(lrows,{cols:lists.map(()=>({w:28})),freeze:true});
+  const help=[[{v:'طريقة الاستخدام',s:1},''],['1','اكتب كل حركة في صف لوحدها في ورقة "الحركات". التاريخ مثلاً 2026-03-15'],['2','اختار النوع والحساب والمتعامل والشريك والبند والوحدة من القوائم (السهم جنب الخانة)، عشان الأسماء تتطابق مع البرنامج'],['3','اسم متعامل أو بند جديد: اكتبه في آخر العمود بتاعه في ورقة "القوائم" وهيظهر في الاختيارات، والبرنامج هيضيفه لوحده وقت الاستيراد'],['4','الحسابات والشركاء والوحدات لازم تكون مضافة في البرنامج الأول، وبعدين نزّل القالب من جديد'],['5','لو استوردت نفس الملف مرتين، الحركات مش بتتكرر'],['',''],[{v:'النوع',s:1},{v:'الخانات المطلوبة',s:1}],
+    ['مصروف / أرض وبناء','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، البند'],['دفعة تحت الحساب','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، المتعامل'],['فاتورة / إقفال حساب','التاريخ، المبلغ، المتعامل، البند – الحساب يفضل فاضي'],['تحصيل إيجار','التاريخ، المبلغ، الحساب اللي دخلت فيه، الوحدة، عن شهر (اختياري مثلاً 2026-03)'],['إيراد آخر','التاريخ، المبلغ، الحساب، البند'],['رأس مال / مسحوبات شريك','التاريخ، المبلغ، الحساب، الشريك'],['تحويل','التاريخ، المبلغ، الحساب (من)، إلى حساب'],['البيان / ملاحظة','اختياري لأي نوع']];
+  const hs=sheetXml(help,{cols:[{w:26},{w:90}]});
+  const files=[
+   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+   ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="الحركات" sheetId="1" r:id="rId1"/><sheet name="القوائم" sheetId="2" r:id="rId2"/><sheet name="شرح" sheetId="3" r:id="rId3"/></sheets><definedNames>${defs}</definedNames></workbook>`],
+   ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+   ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF132B45"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+   ['xl/worksheets/sheet1.xml',main],['xl/worksheets/sheet2.xml',lst],['xl/worksheets/sheet3.xml',hs]];
+  return zipStore(files);
+}
+function deliver(blob,name){
+  const file=new File([blob],name,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(e=>{if(e&&e.name!=='AbortError')fallbackDl(blob,name)});return}
+  fallbackDl(blob,name)}
+function fallbackDl(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+
+/* ---- reading ---- */
+async function unzip(buf){const dv=new DataView(buf),u=new Uint8Array(buf),dec=new TextDecoder();let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={};
+  for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=dec.decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);out[name]={method,data:u.subarray(st,st+cs)}}
+  const find=n=>out[n]||out[Object.keys(out).find(k=>k.toLowerCase()===n.toLowerCase())];
+  return{async text(n){const f=find(n);if(!f)return null;if(f.method===0)return dec.decode(f.data);const s=new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return await new Response(s).text()}}}
+const tags=(d,n)=>[...d.getElementsByTagNameNS('*',n)];
+const attr=(el,n)=>el.getAttribute(n)??[...el.attributes].find(a=>a.localName===n.split(':').pop()&&a.name!==n.split(':').pop())?.value??el.getAttribute(n.split(':').pop());
+async function readXlsx(buf){const z=await unzip(buf),P=new DOMParser(),x=async n=>{const t=await z.text(n);return t?P.parseFromString(t,'application/xml'):null};
+  const wb=await x('xl/workbook.xml');if(!wb)throw new Error('xlsx');const sheets=tags(wb,'sheet'),pick=sheets.find(s=>s.getAttribute('name')==='الحركات')||sheets[0];
+  const rid=attr(pick,'r:id'),rels=await x('xl/_rels/workbook.xml.rels');let target=tags(rels,'Relationship').find(r=>r.getAttribute('Id')===rid)?.getAttribute('Target')||'worksheets/sheet1.xml';
+  target=target.replace(/^\/+/,'');if(!target.startsWith('xl/'))target='xl/'+target;
+  const ssd=await x('xl/sharedStrings.xml'),ss=ssd?tags(ssd,'si').map(si=>tags(si,'t').map(t=>t.textContent).join('')):[];
+  const sh=await x(target),rows=[];
+  for(const row of tags(sh,'row')){const r=[];let auto=0;for(const c of tags(row,'c')){const ref=c.getAttribute('r');let ci=auto;if(ref){ci=0;for(const ch of ref.replace(/\d+/g,''))ci=ci*26+ch.charCodeAt(0)-64;ci--}auto=ci+1;
+      const t=c.getAttribute('t'),v=tags(c,'v')[0]?.textContent;let val;
+      if(t==='s')val=ss[+v];else if(t==='inlineStr')val=tags(c,'t').map(y=>y.textContent).join('');else if(t==='b')val=v==='1';else if(t==='str'||t==='e'||t==='d')val=v??'';else val=v===undefined?'':(v.trim()!==''&&!isNaN(+v)?+v:v);
+      r[ci]=val}rows[(+row.getAttribute('r')||rows.length+1)-1]=r}
+  return rows}
+function readCsv(text){const rows=[];let r=[],f='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','||ch===';'||ch==='\t'){r.push(f);f=''}else if(ch==='\n'){r.push(f.replace(/\r$/,''));rows.push(r);r=[];f=''}else f+=ch}if(f||r.length){r.push(f);rows.push(r)}return rows}
+const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const norm=s=>digits(s).trim().replace(/\s+/g,' ').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064B-\u065F\u0640]/g,'').toLowerCase();
+function toDate(v){if(v===''||v==null)return null;if(typeof v==='number'){if(v<1)return null;const d=new Date(Math.round((v-25569)*864e5));return`${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`}
+  const s=digits(v).trim();let m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return`${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad2(m[2])}-${pad2(m[1])}`}return null}
+function findKind(v){const n=norm(v);if(!n)return null;for(const[k,m]of Object.entries(KM))if(norm(m.l)===n||k===n)return k;for(const[a,k]of Object.entries(XL_KIND_ALIAS))if(norm(a)===n)return k;return null}
+function rowToTx(o,ctx){
+  const kind=findKind(o.kind);if(!kind)return{err:o.kind?'النوع "'+o.kind+'" مش معروف':'النوع ناقص'};
+  const date=toDate(o.date);if(!date)return{err:'التاريخ ناقص أو مش مفهوم'};
+  const amount=typeof o.amount==='number'?o.amount:parseFloat(digits(o.amount).replace(/[,٬\s]/g,''));if(!(amount>0))return{err:'المبلغ ناقص أو مش صحيح'};
+  const t={kind,date,amount:Math.round(amount*100)/100,note:String(o.note??'').trim(),acc:'',to:'',partner:'',party:'',cat:'',unit:'',month:''};
+  const byName=(list,n)=>list.find(x=>norm(x.name)===norm(n));
+  if(kind==='payment'||kind==='bill'){const n=String(o.party??'').trim();if(!n)return{err:'المتعامل ناقص'};const p=byName(S.parties,n);if(p)t.party=p.id;else{const k=norm(n);ctx.parties[k]=ctx.parties[k]||{id:uid(),name:n,trade:''};t.party=ctx.parties[k].id}}
+  if(['expense','asset','bill','income'].includes(kind)){const n=String(o.cat??'').trim();if(!n)return{err:'البند ناقص'};const all=[...cats('asset'),...cats('expense'),...cats('income')],f=all.find(c=>norm(c)===norm(n));
+    if(f)t.cat=f;else{const k=norm(n);ctx.cats[k]=ctx.cats[k]||{id:uid(),name:n,group:kind==='bill'?'asset':kind,cls:'other'};t.cat=ctx.cats[k].name}}
+  if(['expense','asset','payment'].includes(kind)){const s=String(o.acc??'').trim();if(!s)return{err:'الحساب (اتدفعت منين) ناقص'};const m=s.match(/^من جيب\s+(.+)$/);
+    if(m){const p=byName(S.partners,m[1]);if(!p)return{err:'الشريك "'+m[1]+'" مش موجود في البرنامج'};t.partner=p.id}else{const a=byName(S.accounts,s);if(!a)return{err:'الحساب "'+s+'" مش موجود في البرنامج'};t.acc=a.id}}
+  if(['rent','income','capital','withdraw','transfer'].includes(kind)){const s=String(o.acc??'').trim(),a=byName(S.accounts,s);if(!a)return{err:s?'الحساب "'+s+'" مش موجود في البرنامج':'الحساب ناقص'};t.acc=a.id}
+  if(kind==='transfer'){const s=String(o.to??'').trim(),a=byName(S.accounts,s);if(!a)return{err:s?'الحساب "'+s+'" مش موجود':'"إلى حساب" ناقص'};if(a.id===t.acc)return{err:'التحويل لنفس الحساب'};t.to=a.id}
+  if(kind==='capital'||kind==='withdraw'){const s=String(o.partner??'').trim(),p=byName(S.partners,s);if(!p)return{err:s?'الشريك "'+s+'" مش موجود في البرنامج':'الشريك ناقص'};t.partner=p.id}
+  if(kind==='rent'){const s=String(o.unit??'').trim(),u=byName(S.units,s);if(!u)return{err:s?'الوحدة "'+s+'" مش موجودة في البرنامج':'الوحدة ناقصة'};t.unit=u.id;
+    const mo=o.month;t.month=typeof mo==='number'?(toDate(mo)||date).slice(0,7):(()=>{const m=digits(mo).trim().match(/^(\d{4})[-\/.](\d{1,2})/)||digits(mo).trim().match(/^(\d{1,2})[-\/.](\d{4})$/);return m?(m[1].length===4?m[1]+'-'+pad2(m[2]):m[2]+'-'+pad2(m[1])):date.slice(0,7)})()}
+  return{t}}
+let XI=null;
+async function importFile(file){
+  let rows;
+  try{rows=/\.csv$/i.test(file.name)?readCsv(await file.text()):await readXlsx(await file.arrayBuffer())}catch(e){toast('الملف مش مقروء – احفظه بصيغة xlsx أو csv');return}
+  const head=(rows[0]||[]).map(h=>norm(h));
+  const idx=XL_COLS.map(([k,l],i)=>{const j=head.findIndex(h=>h===norm(l)||h.startsWith(norm(l.split(' (')[0])));return j>=0?j:i});
+  const ctx={parties:{},cats:{}},ok=[],errs=[],seen={};
+  for(let r=1;r<rows.length;r++){const row=rows[r]||[];if(!row.some(v=>v!==''&&v!=null&&String(v).trim()!==''))continue;
+    const o={};XL_COLS.forEach(([k],i)=>o[k]=row[idx[i]]??'');const res=rowToTx(o,ctx);
+    if(res.err){errs.push([r+1,res.err]);continue}
+    const t=res.t,key=[t.date,t.kind,t.amount,t.acc,t.to,t.partner,t.party,t.cat,t.unit,t.note].join('|');seen[key]=(seen[key]||0)+1;
+    t.id='imp_'+crc32(new TextEncoder().encode(key+'#'+seen[key])).toString(36)+'_'+key.length.toString(36);t.at=Date.now()+r;ok.push(t)}
+  const exist=ok.filter(t=>byId('txns',t.id)).length;
+  XI={ok,errs,ctx,exist,name:file.name};openSheet(importScreen)}
+function importScreen(){title('استيراد من إكسل');backBtn(false);
+  const {ok,errs,ctx,exist}=XI,np=Object.values(ctx.parties),nc=Object.values(ctx.cats),tot=ok.reduce((s,t)=>s+t.amount,0);
+  $('s-body').innerHTML=`<div class="muted" style="margin-bottom:10px">${esc(XI.name)}</div>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="card"><div class="metric-label">حركات جاهزة</div><div class="metric pos">${ok.length}</div></div><div class="card"><div class="metric-label">صفوف فيها مشكلة</div><div class="metric ${errs.length?'neg':''}">${errs.length}</div></div></div>
+    ${ok.length?`<div class="kv"><span>إجمالي المبالغ</span>${fmt(tot)}</div>`:''}
+    ${exist?`<div class="notice">${exist} حركة اتستوردت قبل كده من نفس الملف – هتتحدّث ومش هتتكرر.</div>`:''}
+    ${np.length?`<div class="fld"><span class="l">متعاملين جداد هيتضافوا (${np.length})</span><div class="chips">${np.map(p=>`<span class="chip">${esc(p.name)}</span>`).join('')}</div></div>`:''}
+    ${nc.length?`<div class="fld"><span class="l">بنود جديدة هتتضاف (${nc.length})</span><div class="chips">${nc.map(c=>`<span class="chip">${esc(c.name)} <small>${GROUPS[c.group]}</small></span>`).join('')}</div><div class="muted" style="margin-top:6px">تقدر تعدّل نوعها بعدين من صفحة البنود</div></div>`:''}
+    ${errs.length?`<div class="fld"><span class="l">الصفوف دي مش هتتستورد – صلّحها في الملف واستورده تاني</span><div class="rows">${errs.slice(0,60).map(([r,e])=>`<div class="kv"><span>صف ${r}</span><span class="neg" style="text-align:left">${esc(e)}</span></div>`).join('')}${errs.length>60?`<div class="muted">و${errs.length-60} صف كمان…</div>`:''}</div></div>`:''}`;
+  foot(ok.length?`<button class="btn primary" data-doimport="1">استيراد ${ok.length} حركة</button>`:`<button class="btn" data-close="1">إغلاق</button>`)}
+function doImport(){if(!XI)return;const {ok,ctx}=XI;Object.values(ctx.parties).forEach(p=>put('parties',p));Object.values(ctx.cats).forEach(c=>put('cats',c));ok.forEach(t=>put('txns',t));
+  const n=ok.length;XI=null;closeSheet();toast('اتستوردت '+n+' حركة ✓');go('txns')}
+$('xl-tpl').addEventListener('click',()=>deliver(buildTemplate(),'قالب الحسابات '+today+'.xlsx'));
+$('xl-file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)});
+
 /* ================= backup ================= */
+
 async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);$('bk-msg').textContent=msg}catch(e){$('bk').value=txt;$('bk').select();$('bk-msg').textContent='النص في الخانة – انسخه يدوي'}}
 $('bk-json').addEventListener('click',()=>copy(JSON.stringify(S),'اتنسخت كل البيانات ✓'));
 $('bk-csv').addEventListener('click',()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
