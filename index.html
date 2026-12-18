@@ -248,9 +248,12 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
     <div class="muted" style="margin-top:8px">لو ضفت حساب أو شريك أو وحدة جديدة، نزّل القالب تاني عشان يظهر في الاختيارات.</div>
   </div>
   <div class="panel"><h3>نسخة احتياطية</h3>
-    <div class="actions"><button class="btn" id="bk-json">نسخ كل البيانات (JSON)</button><button class="btn" id="bk-csv">نسخ الحركات للإكسل (CSV)</button></div>
+    <p class="muted" style="margin:0 0 10px">احفظ ملف النسخة في Files أو iCloud أو ابعته لنفسك. لو احتجته، ارفعه هنا وكل البيانات ترجع.</p>
+    <div class="actions"><button class="btn primary" id="bk-file">حفظ ملف نسخة احتياطية</button><label class="btn" style="cursor:pointer">استعادة من ملف<input type="file" id="bk-up" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+    <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">خيارات تانية: نسخ ولصق كنص</summary>
+    <div class="actions" style="margin-top:10px"><button class="btn" id="bk-json">نسخ كل البيانات كنص</button><button class="btn" id="bk-csv">نسخ الحركات للإكسل (CSV)</button></div>
     <textarea id="bk" rows="5" style="margin-top:12px" placeholder="للاستعادة: الصق هنا نسخة JSON"></textarea>
-    <div class="actions" style="margin-top:10px"><button class="btn danger" id="bk-restore">استعادة من النص</button></div>
+    <div class="actions" style="margin-top:10px"><button class="btn danger" id="bk-restore">استعادة من النص</button></div></details>
     <div class="muted" id="bk-msg" style="margin-top:8px" role="status"></div>
   </div>
 </section>
@@ -792,6 +795,7 @@ document.addEventListener('click',e=>{
   if(d.print){printPage();return}
   if(d.sharepdf){sharePDF();return}
   if(d.doimport){doImport();return}
+  if(d.dorestore){const r=window._restoreData;if(!r)return;let n=0;for(const c of COLS)for(const x of(r[c]||[]))if(x&&x.id){put(c,x);n++}window._restoreData=null;closeSheet();toast('اتستعاد '+n+' سجل ✓');return}
   if(d.copystmt){copyStmt();return}
   if(d.tx){const t=byId('txns',d.tx);if(t)editTx(t);return}
   if(!W)return;
@@ -931,6 +935,13 @@ $('xl-file').addEventListener('change',e=>{const f=e.target.files[0];e.target.va
 /* ================= backup ================= */
 
 async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);$('bk-msg').textContent=msg}catch(e){$('bk').value=txt;$('bk').select();$('bk-msg').textContent='النص في الخانة – انسخه يدوي'}}
+$('bk-file').addEventListener('click',()=>deliver(new Blob([JSON.stringify({app:'company-accounts',saved:new Date().toISOString(),...S})],{type:'application/json'}),'نسخة احتياطية الحسابات '+today+'.json'));
+$('bk-up').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const txt=await f.text();let d;try{d=JSON.parse(txt.trim())}catch(err){toast('الملف ده مش نسخة احتياطية');return}
+  if(!d||!['txns','accounts','partners'].some(c=>Array.isArray(d[c]))){toast('الملف ده مش نسخة احتياطية');return}
+  openSheet(()=>{title('استعادة نسخة احتياطية');backBtn(false);
+    $('s-body').innerHTML=`<div class="muted" style="margin-bottom:10px">${esc(f.name)}${d.saved?' · محفوظة '+esc(String(d.saved).slice(0,10)):''}</div>`+COLS.map(c=>`<div class="kv"><span>${({partners:'الشركاء',accounts:'الحسابات',units:'الوحدات',parties:'المتعاملين',cats:'البنود',settings:'الإعدادات',txns:'الحركات'})[c]}</span><span class="num">${(d[c]||[]).length}</span></div>`).join('')+`<div class="notice">البيانات اللي في النسخة هترجع. الحاجات اللي ضفتها بعد النسخة دي هتفضل زي ما هي، ومفيش حاجة هتتكرر.</div>`;
+    foot('<button class="btn primary" data-dorestore="1">استعادة</button>')});
+  window._restoreData=d});
 $('bk-json').addEventListener('click',()=>copy(JSON.stringify(S),'اتنسخت كل البيانات ✓'));
 $('bk-csv').addEventListener('click',()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[['التاريخ','النوع','المبلغ','الحساب','إلى حساب','الشريك','المتعامل','البند','الوحدة','عن شهر','ملاحظة']].concat(sorted().map(t=>[t.date,K[t.kind],t.amount,byId('accounts',t.acc)?.name,byId('accounts',t.to)?.name,byId('partners',t.partner)?.name,byId('parties',t.party)?.name,t.cat,byId('units',t.unit)?.name,t.month,t.note]));
