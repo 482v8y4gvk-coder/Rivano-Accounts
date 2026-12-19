@@ -119,6 +119,7 @@ a.btn{text-decoration:none;color:var(--text)}a.btn.primary{color:#fff}
 @media(prefers-color-scheme:dark){.pill.warn{background:#3a2c12}}
 .empty{padding:26px 10px;text-align:center;color:var(--muted)}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px;align-items:end}
+.psbox{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.psbox input{flex:1}.pscount{flex:none;font-size:12px}
 .dl{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:0 0 0 4px;padding-inline-start:10px}.dl span{color:var(--muted);font-size:13px;flex:none}.dl input{border:0;padding-inline:4px;min-width:0}
 input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--card);width:100%;min-height:44px;font-size:16px}
 .bars .m{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;font-size:12px;margin:6px 0}
@@ -153,6 +154,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 
 <section class="page" id="p-parties" hidden>
   <div class="topline"><div><h2>المتعاملين</h2><div class="muted">مقاولين، موردين، مهندس استشاري، محاسب قانوني، جهات خدمات… الدفعات تحت الحساب والفاتورة بتقفل الحساب</div></div><button class="btn primary" data-add="parties">+ متعامل جديد</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في المتعاملين: اسم، صفة، تليفون، مبلغ…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="chips" id="pt-filter" style="margin-bottom:12px"></div>
   <div class="grid" id="pt-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
   <div class="panel"><div class="rows" id="pt-list"></div></div>
@@ -161,6 +163,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 <section class="page" id="p-party" hidden>
   <div class="topline"><div><button class="btn sm noprint" data-go="parties">→ المتعاملين</button><h2 id="pd-name" style="margin-top:10px"></h2><div class="muted" id="pd-sub"></div></div>
     <div class="actions noprint" id="pd-actions"></div></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في كشف الحساب: مبلغ، تاريخ، ملاحظة…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="grid" id="pd-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
   <div class="panel"><h3>كشف الحساب</h3><div class="rows" id="pd-stmt"></div></div>
 </section>
@@ -168,50 +171,56 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 <section class="page" id="p-partner" hidden>
   <div class="topline"><div><button class="btn sm noprint" data-go="partners">→ الشركاء</button><h2 id="pr-name" style="margin-top:10px"></h2><div class="muted" id="pr-sub"></div></div>
     <div class="actions noprint" id="pr-actions"></div></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في كشف الشريك: مبلغ، تاريخ، ملاحظة…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="grid" id="pr-metrics"></div>
   <div class="cols">
     <div class="panel"><h3>حساب رأس المال <span class="muted">اللي دفعه في المشروع</span></h3><div class="rows" id="pr-cap"></div></div>
     <div class="panel"><h3>جاري المسحوبات</h3><div class="rows" id="pr-cur"></div></div>
-    <div class="panel"><h3>الأرباح والمستحق له <span class="muted">المسحوبات بتتخصم من أرباحه</span></h3><div id="pr-pl"></div></div>
+    <div class="panel"><h3>الأرباح والمستحق له <span class="muted">المسحوبات بتتخصم من أرباحه</span></h3><div id="pr-pl" class="fl"></div></div>
     <div class="panel"><h3>الملخص</h3><div id="pr-sum"></div></div>
   </div>
 </section>
 
 <section class="page" id="p-rent" hidden>
   <div class="topline"><div><h2>الإيجارات</h2><div class="muted">الوحدات والتحصيل والمتأخرات</div></div><button class="btn primary" data-add="units">+ وحدة</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في الوحدات: اسم، مستأجر، مبلغ…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="grid" id="rent-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
   <div class="panel"><div class="rows" id="rent-list"></div></div>
 </section>
 
 <section class="page" id="p-accounts" hidden>
   <div class="topline"><div><h2>البنوك والخزينة</h2><div class="muted">رصيد كل حساب من واقع الحركات</div></div><button class="btn primary" data-add="accounts">+ حساب</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في الحسابات…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="panel" style="margin-top:0"><div class="rows" id="acc-list"></div></div>
 </section>
 
 <section class="page" id="p-partners" hidden>
   <div class="topline"><div><h2>الشركاء</h2><div class="muted" id="ps-sub"></div></div><button class="btn primary" data-add="partners">+ شريك</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في الشركاء…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="panel" style="margin-top:0"><div class="rows" id="ps-list"></div></div>
   <div class="panel"><h3>التسوية بين الشركاء <span class="muted">مين دافع أكتر من نصيبه</span></h3><div id="ps-settle"></div></div>
 </section>
 
 <section class="page" id="p-cats" hidden>
   <div class="topline"><div><h2>البنود</h2><div class="muted">البنود الأساسية ثابتة، وتقدر تضيف وتعدّل بنودك</div></div><button class="btn primary" data-add="cats">+ بند</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في البنود…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="cols" id="cats-list"></div>
 </section>
 
 <section class="page" id="p-reports" hidden>
   <div class="topline"><div><h2>التقارير</h2></div><select id="ry" style="width:auto"></select></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في التقارير: بند، مبلغ…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="panel noprint" style="margin-top:0"><h3>بداية التشغيل</h3>
     <div class="actions" style="align-items:center"><input type="date" id="op-date" style="width:auto"><button class="btn sm" id="op-auto">تلقائي (أول إيجار)</button></div>
     <div class="muted" id="op-note" style="margin-top:8px;font-size:14px"></div></div>
   <div class="cols">
-    <div class="panel"><h3>الشركة كلّفتني كام</h3><div id="r-cost"></div></div>
-    <div class="panel"><h3>الأرباح والخسائر</h3><div id="r-pl"></div></div>
+    <div class="panel"><h3>الشركة كلّفتني كام</h3><div id="r-cost" class="fl"></div></div>
+    <div class="panel"><h3>الأرباح والخسائر</h3><div id="r-pl" class="fl"></div></div>
     <div class="panel"><h3>شهرياً</h3><div class="legend"><span><i></i>إيرادات</span><span><i class="e"></i>مصروفات</span></div><div class="bars" id="r-months"></div></div>
-    <div class="panel"><h3>تكاليف الأرض والبناء والتجهيزات <span class="muted">اضغط على أي بند للتفاصيل</span></h3><div id="r-assets"></div></div>
-    <div class="panel"><h3>مصاريف التشغيل حسب البند (السنة)</h3><div id="r-exp"></div></div>
-    <div class="panel"><h3>مصاريف تحت التأسيس حسب البند</h3><div id="r-pre"></div></div>
-    <div class="panel"><h3>حقوق الشركاء</h3><div id="r-partners"></div></div>
+    <div class="panel"><h3>تكاليف الأرض والبناء والتجهيزات <span class="muted">اضغط على أي بند للتفاصيل</span></h3><div id="r-assets" class="fl"></div></div>
+    <div class="panel"><h3>مصاريف التشغيل حسب البند (السنة)</h3><div id="r-exp" class="fl"></div></div>
+    <div class="panel"><h3>مصاريف تحت التأسيس حسب البند</h3><div id="r-pre" class="fl"></div></div>
+    <div class="panel"><h3>حقوق الشركاء</h3><div id="r-partners" class="fl"></div></div>
   </div>
 </section>
 
@@ -233,9 +242,10 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 
 <section class="page" id="p-cat" hidden>
   <div class="topline"><div><button class="btn sm noprint" data-go="reports">→ التقارير</button><h2 id="ct-name" style="margin-top:10px"></h2><div class="muted" id="ct-sub"></div></div><button class="btn noprint" data-print="1">طباعة / PDF</button></div>
+  <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في حركات البند: مبلغ، تاريخ، متعامل…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
   <div class="grid" id="ct-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
   <div class="cols">
-    <div class="panel"><h3>اتدفع لمين</h3><div id="ct-who"></div></div>
+    <div class="panel"><h3>اتدفع لمين</h3><div id="ct-who" class="fl"></div></div>
     <div class="panel"><h3>الحركات</h3><div class="rows" id="ct-list"></div></div>
   </div>
 </section>
@@ -457,6 +467,7 @@ $('tabbar').innerHTML=[['home','الرئيسية','dash'],['txns','الحركا�
   [['parties','المتعاملين','hat'],['more','المزيد','more']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 function go(p,id){
   if(p==='more'){openSheet(moreScreen);return}
+  if(['party','partner','cat'].includes(p)){const ip=document.querySelector('#p-'+p+' .psearch');if(ip)ip.value=''}
   page=p;if(p==='cat')catOpen=id;if(p==='party')partyOpen=id;if(p==='partner')partnerOpen=id;
   document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='p-'+p);
   const nav=p==='party'?'parties':p==='partner'?'partners':p==='cat'?'reports':p;
@@ -487,6 +498,7 @@ function render(){
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
   renderTxns();renderParties();renderParty();renderPartner();renderRent();renderAccounts();renderPartners();renderCats();renderReports();renderBalance();renderCat();
+  pageSearch(document.querySelector('.page:not([hidden])'));
 }
 function renderTxns(){
   const keep=i=>$(i).value;
@@ -797,6 +809,12 @@ async function makePDF(){
   foot(`${canShare?'<button class="btn primary" data-sharepdf="1">مشاركة أو طباعة</button>':''}<a class="btn ${canShare?'':'primary'}" href="${url}" download="${esc(name)}" target="_blank" rel="noopener">فتح الملف</a>`);
 }
 async function sharePDF(){if(!pdfFile)return;try{await navigator.share({files:[pdfFile],title:pdfFile.name})}catch(e){if(e&&e.name!=='AbortError')toast('المشاركة مش متاحة – استخدم فتح الملف')}}
+
+/* ================= per-page search ================= */
+function pageSearch(pg){const inp=pg&&pg.querySelector('.psearch');if(!inp)return;const raw=inp.value,I=qInfo(raw),items=[...pg.querySelectorAll('.r, .fl .kv:not(.total)')];
+  let n=0;items.forEach(el=>{let ok=true;if(I.q){const t=digits(el.textContent),nt=norm(t.replace(/[,٬]/g,''));ok=(I.dp&&t.includes(I.dp))||(I.num!==null&&nt.includes(String(I.num)))||nt.includes(I.q.replace(/[,٬]/g,''))}el.classList.toggle('hidden',!ok);if(ok)n++});
+  pg.querySelector('.pscount').textContent=I.q?(n?n+' نتيجة':'مفيش نتايج'):''}
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('psearch'))pageSearch(e.target.closest('.page'))});
 
 /* ================= global search ================= */
 function qInfo(raw){const q=digits(raw).trim(),n=q.replace(/[,٬\s]/g,'');let num=/^\d+(\.\d+)?$/.test(n)?+n:null,dp=null,m;
