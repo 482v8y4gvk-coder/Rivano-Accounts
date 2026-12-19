@@ -197,7 +197,8 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
 <section class="page" id="p-partners" hidden>
   <div class="topline"><div><h2>الشركاء</h2><div class="muted" id="ps-sub"></div></div><button class="btn primary" data-add="partners">+ شريك</button></div>
   <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في الشركاء…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
-  <div class="panel" style="margin-top:0"><div class="rows" id="ps-list"></div></div>
+  <div class="panel" style="margin-top:0;border:2px solid var(--blue)"><h3>تقدر توزّع كام النهارده؟ <span class="muted">من الفلوس الموجودة فعلاً</span></h3><div id="ps-dist"></div></div>
+  <div class="panel"><div class="rows" id="ps-list"></div></div>
   <div class="panel"><h3>التسوية بين الشركاء <span class="muted">مين دافع أكتر من نصيبه</span></h3><div id="ps-settle"></div></div>
 </section>
 
@@ -371,6 +372,7 @@ const KM={
  bill:{l:'فاتورة / إقفال حساب',ic:'bill',c:'mid',h:'تقفل حساب متعامل بفاتورته'},
  asset:{l:'أرض وبناء',ic:'build',c:'out',h:'دفعت مباشرة على الأرض أو البناء'},
  rent:{l:'تحصيل إيجار',ic:'key',c:'in',h:'إيجار من مستأجر'},
+ rent_ref:{l:'رد إيجار',ic:'out',c:'out',h:'رجّعت إيجار لمستأجر (فسخ أو خلاف)'},
  income:{l:'إيراد آخر',ic:'in',c:'in',h:'فوايد بنك وغيرها'},
  capital:{l:'رأس مال',ic:'users',c:'in',h:'شريك حط فلوس'},
  withdraw:{l:'مسحوبات شريك',ic:'wallet',c:'out',h:'شريك سحب فلوس'},
@@ -413,7 +415,7 @@ function balances(){const b={};S.accounts.forEach(a=>b[a.id]=0);
 function opStart(){const st=S.settings.find(x=>x.id==='main');if(st&&st.opStart)return st.opStart;const r=S.txns.filter(t=>t.kind==='rent'&&t.date).map(t=>t.date).sort()[0];return r||null}
 const opManual=()=>!!S.settings.find(x=>x.id==='main'&&x.opStart);
 const isPre=t=>isCost(t,'expense')&&(()=>{const o=opStart();return !o||(t.date||'')<o})();
-function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>(t.kind==='income'||t.kind==='dep_keep')&&m(t)),exp=sum(t=>((isCost(t,'expense')&&!isPre(t))||t.kind==='dep_lost')&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
+function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t))-sum(t=>t.kind==='rent_ref'&&m(t)),inc=sum(t=>(t.kind==='income'||t.kind==='dep_keep')&&m(t)),exp=sum(t=>((isCost(t,'expense')&&!isPre(t))||t.kind==='dep_lost')&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
 function partnersStat(){const net=pl().net;return S.partners.map(p=>{
   const pk=sum(t=>pocket(t)&&t.partner===p.id),stl=sum(t=>t.kind==='settle'&&t.partner===p.id),cap=sum(t=>t.kind==='capital'&&t.partner===p.id)+pk-stl,wd=sum(t=>t.kind==='withdraw'&&t.partner===p.id)-stl,share=net*(+p.share||0)/100;
   return{p,cap,pk,wd,stl,gross:cap+stl,wdGross:wd+stl,share,due:share-wd,eq:cap+share-wd}})}
@@ -421,7 +423,7 @@ function settle(){const ps=partnersStat(),tot=ps.reduce((s,x)=>s+x.cap,0),shTot=
   return ps.map(x=>{const exp=tot*(+x.p.share||0)/shTot;return{...x,exp,diff:x.cap-exp}})}
 function partyStat(id){const billed=sum(t=>t.kind==='bill'&&t.party===id),paid=sum(t=>t.kind==='payment'&&t.party===id);return{billed,paid,bal:billed-paid}}
 const monthsBetween=(a,b)=>{if(!a)return 0;const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return Math.max(0,(y2-y1)*12+(m2-m1)+1)};
-function unitStat(u){const exp=monthsBetween(u.start,thisMonth)*(+u.rent||0),got=sum(t=>t.kind==='rent'&&t.unit===u.id);return{exp,got,due:exp-got}}
+function unitStat(u){const exp=monthsBetween(u.start,thisMonth)*(+u.rent||0),got=sum(t=>t.kind==='rent'&&t.unit===u.id)-sum(t=>t.kind==='rent_ref'&&t.unit===u.id);return{exp,got,due:exp-got}}
 const sorted=()=>[...S.txns].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
 const sign=t=>IN.includes(t.kind)||DEP_IN.includes(t.kind)?1:['transfer','bill','settle','dep_keep','dep_lost'].includes(t.kind)?0:-1;
 function depHeld(){const m={};S.txns.forEach(t=>{if(!DEP_HOLDER.includes(t.kind))return;const k=t.unit?'u:'+t.unit:'p:'+t.party;m[k]=(m[k]||0)+(t.kind==='dep_in'?1:-1)*(+t.amount||0)});return m}
@@ -502,7 +504,7 @@ function moreScreen(){
 
 /* ================= render pages ================= */
 function txRow(t,extra){const k=KM[t.kind]||{},s=sign(t),a=+t.amount||0;
-  const who=t.party?nm('parties',t.party):(t.kind==='rent'||(t.unit&&KM[t.kind]?.g==='dep'))?esc(holderName('u:'+t.unit)):(t.kind==='capital'||t.kind==='withdraw'||t.kind==='settle')?nm('partners',t.partner):t.kind==='transfer'?nm('accounts',t.acc)+' ← '+nm('accounts',t.to):esc(t.cat||k.l);
+  const who=t.party?nm('parties',t.party):(t.kind==='rent'||t.kind==='rent_ref'||(t.unit&&KM[t.kind]?.g==='dep'))?esc(holderName('u:'+t.unit)):(t.kind==='capital'||t.kind==='withdraw'||t.kind==='settle')?nm('partners',t.partner):t.kind==='transfer'?nm('accounts',t.acc)+' ← '+nm('accounts',t.to):esc(t.cat||k.l);
   const preTag=isPre(t)?' · <span class="pill warn">تحت التأسيس</span>':'';
   const from=t.kind==='bill'||t.kind==='dep_keep'||t.kind==='dep_lost'?'بدون حركة فلوس':t.kind==='settle'?'خصم من رأس المال – بدون حركة فلوس':pocket(t)?'من جيب '+nm('partners',t.partner):t.kind==='transfer'?'':nm('accounts',t.acc);
   return `<button class="r" data-tx="${esc(t.id)}"><span class="ic ${k.c}">${ic(k.ic)}</span><span><div class="t">${who}</div><div class="s">${k.l}${t.cat&&t.party?' · '+esc(t.cat):''}${from?' · '+from:''}${t.note?' · '+esc(t.note):''}${preTag}</div></span><span class="a"><span class="num ${s>0?'pos':s<0?'neg':''}">${s>0?'+':s<0?'−':''}${money(a)}</span><small>${extra||esc(t.date)}</small></span></button>`}
@@ -513,7 +515,7 @@ function render(){
   const b=balances(),cash=Object.values(b).reduce((s,x)=>s+x,0);
   const owe=S.parties.reduce((s,p)=>s+Math.max(0,partyStat(p.id).bal),0);
   $('today').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  $('metrics').innerHTML=metric('النقدية (بنوك + خزينة)',cash,'',true,'data-go="accounts"')+metric('رأس المال المدفوع',sum(t=>t.kind==='capital')+sum(pocket)-sum(t=>t.kind==='settle'),'',false,'data-go="partners"')+metric('تكلفة الأرض والبناء',sum(t=>isCost(t,'asset')),'',false,'data-go="reports" data-anchor="r-assets"')+metric('باقي للمتعاملين',owe,owe>0?'neg':'',false,'data-go="parties"');
+  $('metrics').innerHTML=metric('النقدية (بنوك + خزينة)',cash,'',true,'data-go="accounts"')+metric('رأس المال المدفوع',sum(t=>t.kind==='capital')+sum(pocket)-sum(t=>t.kind==='settle'),'',false,'data-go="partners"')+metric('تكلفة الأرض والبناء',sum(t=>isCost(t,'asset')),'',false,'data-go="reports" data-anchor="r-assets"')+metric('باقي للمتعاملين',owe,owe>0?'neg':'',false,'data-go="parties"')+metric('تقدر توزّع للشركاء',distInfo().avail,'pos',false,'data-go="partners"');
   $('quick').innerHTML=['expense','payment','bill','rent','capital','transfer'].map(k=>`<button class="qbtn" data-new="${k}"><span class="ic ${KM[k].c}">${ic(KM[k].ic)}</span>${KM[k].l}</button>`).join('');
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
@@ -592,6 +594,7 @@ function renderAccounts(){const b=balances();
   $('acc-list').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'} · ${S.txns.filter(t=>t.acc===a.id||t.to===a.id).length} حركة</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join('')+`<div class="kv total" style="padding:12px 4px 0"><span>الإجمالي</span>${fmt(Object.values(b).reduce((s,x)=>s+x,0))}</div>`:empty('أضف حساباتك البنكية والخزينة',`<button class="btn primary" data-add="accounts">+ حساب</button>`)}
 function renderPartners(){const tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
   $('ps-sub').innerHTML=S.partners.length&&Math.abs(tot-100)>0.01?`<span class="neg">مجموع نسب الأرباح ${tot}% – لازم يكون 100%</span>`:'رأس المال ونسب الأرباح';
+  renderDist();
   $('ps-list').innerHTML=S.partners.length?partnersStat().map(x=>`<button class="r" data-partner="${esc(x.p.id)}"><span class="ic mid">${ic('users')}</span><span><div class="t">${esc(x.p.name)} <span class="pill">${esc(x.p.share||0)}%</span></div><div class="s">${x.share<0?'خسائر':'أرباح'} ${money(Math.abs(x.share))} · مسحوبات ${money(x.wd)} · ${x.due<-0.004?'<span class="neg">مسحوب زيادة '+money(-x.due)+'</span>':'مستحق له '+money(x.due)}</div></span><span class="a">${fmt(x.cap)}<small>${x.stl?'دفع '+money(x.gross)+' − تسوية '+money(x.stl):'رأس المال'}</small></span></button>`).join(''):empty('أضف نفسك وشريكك',`<button class="btn primary" data-add="partners">+ شريك</button>`);
   const st=settle(),tc=st.reduce((s,x)=>s+x.cap,0);
   if(st.length<2){$('ps-settle').innerHTML='<div class="empty">التسوية بتظهر لما يكون فيه شريكين أو أكتر</div>';return}
@@ -645,6 +648,23 @@ function renderBalance(){
 let vT;
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vk;if(!k)return;clearTimeout(vT);vT=setTimeout(()=>{const V=valDoc(),v=e.target.value;const values={...(V.values||{})};if(v==='')delete values[k];else values[k]=+v;put('settings',{...V,id:'valuation',values,assign:V.assign||{},date:today});if(local)return;},500)});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.vk){e.target.blur();renderBalance()}});
+function distInfo(){const b=balances(),cash=Object.values(b).reduce((s,x)=>s+x,0),owe=S.parties.reduce((s,q)=>s+Math.max(0,partyStat(q.id).bal),0),dIn=Math.max(0,Object.values(depHeld()).reduce((s,v)=>s+v,0));
+  const st=S.settings.find(x=>x.id==='main')||{},reserve=+st.reserve||0,avail=Math.max(0,cash-owe-dIn-reserve);
+  const ps=partnersStat(),shTot=ps.reduce((s,x)=>s+(+x.p.share||0),0)||1,dueTot=ps.reduce((s,x)=>s+Math.max(0,x.due),0);
+  const canTot=Math.min(avail,dueTot);
+  // water-filling: pay first whoever is furthest behind (relative to his share), so remaining dues end up proportional to shares
+  const w=x=>(+x.p.share||0)/shTot||1e-9,dues=ps.map(x=>Math.max(0,x.due));let L=0;
+  if(canTot<dueTot){let lo=0,hi=Math.max(0,...ps.map((x,i)=>dues[i]/w(x)));for(let k=0;k<60;k++){const mid=(lo+hi)/2,tot=ps.reduce((s,x,i)=>s+Math.max(0,dues[i]-mid*w(x)),0);if(tot>canTot)lo=mid;else hi=mid}L=hi}
+  const rows=ps.map((x,i)=>{const due=dues[i],can=Math.floor(canTot>=dueTot?due:Math.max(0,due-L*w(x)));return{...x,dueP:due,can,held:Math.max(0,due-can)}});
+  return{cash,owe,dIn,reserve,avail,rows,dueTot,canTot}}
+function renderDist(){const D=distInfo(),kv=(l,v,c)=>`<div class="kv ${c||''}"><span>${l}</span>${fmt(v)}</div>`;
+  $('ps-dist').innerHTML=`<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px"><div class="card"><div class="metric-label">المتاح للتوزيع الآن</div><div class="metric big pos">${fmt(D.avail,'pos')}</div></div><div class="card"><div class="metric-label">أرباح مستحقة للشركاء</div><div class="metric">${fmt(D.dueTot)}</div></div></div>`+
+   kv('الفلوس اللي في البنوك والخزينة',D.cash)+kv('− مستحق للمقاولين والمتعاملين',-D.owe)+kv('− تأمينات لازم ترجع',-D.dIn)+`<div class="kv"><span>− احتياطي تسيبه في البنك</span><input type="number" inputmode="decimal" id="ps-res" value="${D.reserve||''}" placeholder="0" style="width:9em;min-height:36px;padding:4px 8px"></div>`+kv('المتاح للتوزيع',D.avail,'total')+
+   `<div class="muted" style="margin:14px 0 6px;font-weight:700">نصيب كل شريك</div>`+(D.rows.length?D.rows.map(x=>`<div class="card" style="margin-top:8px;padding:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(x.p.name)}</b>${x.can>0?`<button class="btn sm primary" data-new="withdraw" data-partner-pre="${esc(x.p.id)}" data-amt="${x.can}">صرف ${money(x.can)}</button>`:''}</div>
+     <div class="kv"><span>حقه من الأرباح (بعد مسحوباته)</span>${fmt(x.dueP)}</div><div class="kv"><span class="pos">يقدر ياخد دلوقتي</span>${fmt(x.can,'pos')}</div><div class="kv"><span>محجوز في المشروع</span>${fmt(x.held)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>')+
+   (D.dueTot>D.avail+0.5?`<div class="notice">الأرباح المستحقة أكتر من الفلوس المتاحة بـ ${money(D.dueTot-D.avail)}. الفرق ده اتصرف على البناء والتجهيزات أو الدفعات، فهو محجوز في المشروع ولسه حق الشركاء فيه.</div>`:'')+
+   `<p class="muted" style="margin:10px 0 0">لما تصرف، الحركة بتتسجل "مسحوبات شريك" من البنك، وبتتخصم من أرباحه لوحدها.</p>`;
+  const r=$('ps-res');if(r)r.addEventListener('change',()=>{const st=S.settings.find(x=>x.id==='main')||{id:'main'};put('settings',{...st,id:'main',reserve:+r.value||0});setTimeout(renderDist,50)})}
 function renderDeposits(){
   const h=depHeld(),pd=depPaid(),hin=Object.values(h).reduce((s,v)=>s+Math.max(0,v),0),pout=Object.values(pd).reduce((s,v)=>s+Math.max(0,v),0);
   $('dp-metrics').innerHTML=metric('تأمينات معاك (لازم ترجع)',hin,hin>0?'neg':'')+metric('تأمينات ليك عند الغير',pout);
@@ -686,8 +706,8 @@ function renderReports(){
   const ps=partnersStat();$('r-partners').innerHTML=ps.length?ps.map(x=>`<div style="padding:6px 0 10px"><button class="btn sm noprint" data-partner="${esc(x.p.id)}" style="float:left">كشف حساب</button><b>${esc(x.p.name)}</b> <span class="pill">${esc(x.p.share||0)}%</span><div class="kv"><span>رأس المال المدفوع</span>${fmt(x.cap)}</div><div class="kv"><span>${x.share<0?'نصيبه من الخسائر':'نصيبه من الأرباح'}</span>${fmt(x.share,x.share<0?'neg':'pos')}</div><div class="kv"><span>− جاري المسحوبات</span>${fmt(-x.wd)}</div><div class="kv"><span>${x.due<0?'مسحوب زيادة عن أرباحه':'المستحق له من الأرباح'}</span>${fmt(x.due)}</div><div class="kv total"><span>صافي حقوقه</span>${fmt(x.eq)}</div></div>`).join(''):'<div class="empty">أضف الشركاء</div>';
 }
 $('ry').addEventListener('change',renderReports);
-$('op-date').addEventListener('change',e=>{const v=e.target.value;if(!v)return;put('settings',{id:'main',opStart:v});toast('بداية التشغيل: '+v)});
-$('op-auto').addEventListener('click',()=>{put('settings',{id:'main',opStart:''});toast('بداية التشغيل = أول تحصيل إيجار')});
+$('op-date').addEventListener('change',e=>{const v=e.target.value;if(!v)return;put('settings',{...(S.settings.find(x=>x.id==='main')||{}),id:'main',opStart:v});toast('بداية التشغيل: '+v)});
+$('op-auto').addEventListener('click',()=>{put('settings',{...(S.settings.find(x=>x.id==='main')||{}),id:'main',opStart:''});toast('بداية التشغيل = أول تحصيل إيجار')});
 
 /* ================= sheet ================= */
 let stack=[];
@@ -734,6 +754,7 @@ function wizard(){
   if(k==='payment'||k==='bill')h+=f(k==='bill'?'فاتورة مين؟':'لمين؟',chips('party',S.parties.map(p=>[p.id,p.name,p.trade]),'parties','جديد'));
   if(k==='bill')h+=f('البند – أرض وبناء',chips('cat',cats('asset').map(c=>[c,c])))+f('البند – مصروفات تشغيل',chips('cat',cats('expense').map(c=>[c,c]),'cats','بند جديد'));
   if(k==='expense'||k==='asset'||k==='income')h+=f('البند',chips('cat',cats(k).map(c=>[c,c]),'cats','بند جديد'));
+  if(k==='rent_ref')h+=f('رجّعته لمين؟',chips('unit',S.units.map(u=>[u.id,u.tenant||u.name,u.tenant?u.name:'']),'units','وحدة جديدة'))+f('اتدفع منين؟',chips('acc',accL,'accounts','حساب جديد'))+`<div class="notice">المبلغ هيتخصم من إيرادات الإيجار، مش هيتحسب مصروف.</div>`;
   if(k==='rent')h+=f('الوحدة',chips('unit',S.units.map(u=>[u.id,u.name,u.tenant]),'units','وحدة جديدة'));
   if(k==='settle')h+=`<div class="notice" style="margin-top:10px">المبلغ هيتخصم من رأس مال الشريك ومن مسحوباته. مفيش فلوس بتدخل أو تخرج من البنك.</div>`;
   if(k==='capital'||k==='withdraw'||k==='settle')h+=f('الشريك',chips('partner',S.partners.map(p=>[p.id,p.name]),'partners','شريك جديد'));
@@ -771,6 +792,7 @@ function saveTx(){
   if(['rent','income','capital','withdraw','transfer'].includes(k)){if(!W.acc)return err('اختار الحساب');t.acc=W.acc}
   if(k==='transfer'){if(!W.to||W.to===W.acc)return err('اختار حسابين مختلفين');t.to=W.to}
   if(k==='capital'||k==='withdraw'||k==='settle'){if(!W.partner)return err('اختار الشريك');t.partner=W.partner}
+  if(k==='rent_ref'){if(!W.unit)return err('اختار الوحدة أو المستأجر');if(!W.acc)return err('اختار الحساب');t.unit=W.unit;t.acc=W.acc}
   if(k==='rent'){if(!W.unit)return err('اختار الوحدة');t.unit=W.unit;t.month=W.month||''}
   const was=!!W.id;put('txns',t);closeSheet();toast((was?'اتعدّلت ':'اتسجّلت ')+KM[k].l+' '+money(amt));
 }
@@ -966,7 +988,7 @@ function buildTemplate(){
   const main=sheetXml([XL_COLS.map(c=>({v:c[1],s:1}))],{cols:XL_COLS.map((c,i)=>({w:c[2],s:i===0?2:i===2?3:0})),freeze:true,valid});
   const lst=sheetXml(lrows,{cols:lists.map(()=>({w:28})),freeze:true});
   const help=[[{v:'طريقة الاستخدام',s:1},''],['1','اكتب كل حركة في صف لوحدها في ورقة "الحركات". التاريخ مثلاً 2026-03-15'],['2','اختار النوع والحساب والمتعامل والشريك والبند والوحدة من القوائم (السهم جنب الخانة)، عشان الأسماء تتطابق مع البرنامج'],['3','اسم متعامل أو بند جديد: اكتبه في آخر العمود بتاعه في ورقة "القوائم" وهيظهر في الاختيارات، والبرنامج هيضيفه لوحده وقت الاستيراد'],['4','الحسابات والشركاء والوحدات لازم تكون مضافة في البرنامج الأول، وبعدين نزّل القالب من جديد'],['5','لو استوردت نفس الملف مرتين، الحركات مش بتتكرر'],['',''],[{v:'النوع',s:1},{v:'الخانات المطلوبة',s:1}],
-    ['مصروف / أرض وبناء','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، البند'],['دفعة تحت الحساب','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، المتعامل'],['فاتورة / إقفال حساب','التاريخ، المبلغ، المتعامل، البند – الحساب يفضل فاضي'],['تحصيل إيجار','التاريخ، المبلغ، الحساب اللي دخلت فيه، الوحدة، عن شهر (اختياري مثلاً 2026-03)'],['إيراد آخر','التاريخ، المبلغ، الحساب، البند'],['رأس مال / مسحوبات شريك','التاريخ، المبلغ، الحساب، الشريك'],['تسوية مع رأس المال','التاريخ، المبلغ، الشريك – من غير حساب'],['استلمت / رجّعت تأمين','التاريخ، المبلغ، الحساب، والوحدة (المستأجر) أو المتعامل'],['دفعت / استرديت تأمين','التاريخ، المبلغ، الحساب، المتعامل (الجهة)'],['خصم من تأمين / تأمين مش هيرجع','التاريخ، المبلغ، الوحدة أو المتعامل – من غير حساب'],['تحويل','التاريخ، المبلغ، الحساب (من)، إلى حساب'],['البيان / ملاحظة','اختياري لأي نوع']];
+    ['مصروف / أرض وبناء','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، البند'],['دفعة تحت الحساب','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، المتعامل'],['فاتورة / إقفال حساب','التاريخ، المبلغ، المتعامل، البند – الحساب يفضل فاضي'],['رد إيجار','التاريخ، المبلغ، الحساب اللي اتدفع منه، الوحدة'],['تحصيل إيجار','التاريخ، المبلغ، الحساب اللي دخلت فيه، الوحدة، عن شهر (اختياري مثلاً 2026-03)'],['إيراد آخر','التاريخ، المبلغ، الحساب، البند'],['رأس مال / مسحوبات شريك','التاريخ، المبلغ، الحساب، الشريك'],['تسوية مع رأس المال','التاريخ، المبلغ، الشريك – من غير حساب'],['استلمت / رجّعت تأمين','التاريخ، المبلغ، الحساب، والوحدة (المستأجر) أو المتعامل'],['دفعت / استرديت تأمين','التاريخ، المبلغ، الحساب، المتعامل (الجهة)'],['خصم من تأمين / تأمين مش هيرجع','التاريخ، المبلغ، الوحدة أو المتعامل – من غير حساب'],['تحويل','التاريخ، المبلغ، الحساب (من)، إلى حساب'],['البيان / ملاحظة','اختياري لأي نوع']];
   const hs=sheetXml(help,{cols:[{w:26},{w:90}]});
   const files=[
    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
@@ -1030,6 +1052,7 @@ function rowToTx(o,ctx){
   if(DEP_HOLDER.includes(kind)){const un=String(o.unit??'').trim(),pn=String(o.party??'').trim();if(un){const u=byName(S.units,un);if(!u)return E('unit','الوحدة «'+un+'» مش موجودة في البرنامج','ضيف الوحدة من صفحة «الإيجارات» ونزّل القالب من جديد');t.unit=u.id}else if(pn){const p=byName(S.parties,pn);if(p)t.party=p.id;else{const k2=norm(pn);ctx.parties[k2]=ctx.parties[k2]||{id:uid(),name:pn,trade:''};t.party=ctx.parties[k2].id}}else return E('unit','«'+KL+'» محتاج مين صاحب التأمين','اختار الوحدة (المستأجر) في عمود «الوحدة»، أو الجهة في عمود «المتعامل»')}
   if(DEP_PARTY.includes(kind)){const pn=String(o.party??'').trim();if(!pn)return E('party','«'+KL+'» محتاج الجهة','اختار الجهة في عمود «المتعامل»، زي شركة الكهربا');const p=byName(S.parties,pn);if(p)t.party=p.id;else{const k2=norm(pn);ctx.parties[k2]=ctx.parties[k2]||{id:uid(),name:pn,trade:''};t.party=ctx.parties[k2].id}}
   if(DEP_ACC.includes(kind)){const s=String(o.acc??'').trim(),a=byName(S.accounts,s);if(!s)return E('acc','«'+KL+'» محتاج حساب','اختار البنك أو الخزينة اللي الفلوس '+(DEP_IN.includes(kind)?'دخلت فيه':'خرجت منه'));if(!a)return E('acc','الحساب «'+s+'» مش موجود في البرنامج',NEW_ACC);t.acc=a.id}
+  if(kind==='rent_ref'){const s=String(o.unit??'').trim(),u=byName(S.units,s);if(!u)return E('unit',s?'الوحدة «'+s+'» مش موجودة':'رد الإيجار محتاج الوحدة','اختار الوحدة في عمود «الوحدة»');t.unit=u.id;const a=byName(S.accounts,String(o.acc??'').trim());if(!a)return E('acc','رد الإيجار محتاج الحساب اللي اتدفع منه',ACC_FIX.withdraw.replace('الشريك سحب منها','اتدفع منها'));t.acc=a.id}
   if(kind==='rent'){const s=String(o.unit??'').trim(),u=byName(S.units,s);if(!s)return E('unit','تحصيل الإيجار محتاج الوحدة','اختار الشقة أو المحل من عمود «الوحدة»');if(!u)return E('unit','الوحدة «'+s+'» مش موجودة في البرنامج','ضيف الوحدة من صفحة «الإيجارات» ونزّل القالب من جديد');t.unit=u.id;
     const mo=o.month;t.month=typeof mo==='number'?(toDate(mo)||date).slice(0,7):(()=>{const m=digits(mo).trim().match(/^(\d{4})[-\/.](\d{1,2})/)||digits(mo).trim().match(/^(\d{1,2})[-\/.](\d{4})$/);return m?(m[1].length===4?m[1]+'-'+pad2(m[2]):m[2]+'-'+pad2(m[1])):date.slice(0,7)})()}
   return{t}}
