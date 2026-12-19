@@ -201,6 +201,16 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10p
   <div class="panel"><h3>التسوية بين الشركاء <span class="muted">مين دافع أكتر من نصيبه</span></h3><div id="ps-settle"></div></div>
 </section>
 
+<section class="page" id="p-deposits" hidden>
+  <div class="topline"><div><h2>التأمينات</h2><div class="muted">تأمين بتستلمه وبترده بعد انتهاء العقد أو الخدمة، وتأمين بتدفعه وبيرجعلك</div></div><button class="btn primary" data-new="dep_in">+ استلمت تأمين</button></div>
+  <div class="grid" id="dp-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+  <div class="cols">
+    <div class="panel"><h3>تأمينات استلمتها <span class="muted">التزام – لازم ترجع</span></h3><div class="rows" id="dp-in"></div></div>
+    <div class="panel"><h3>تأمينات دفعتها <span class="muted">أصل – ليك عندهم</span></h3><div class="rows" id="dp-out"></div><div class="actions" style="margin-top:10px"><button class="btn" data-new="dep_out">+ دفعت تأمين</button></div></div>
+  </div>
+  <div class="notice">التأمين مش إيراد ولا مصروف: الفلوس بتدخل أو تخرج من البنك بس، وبتفضل متسجلة إنها مستحقة لحد ما ترجع. لو خصمت من تأمين مستأجر (تلفيات أو متأخرات)، استخدم "خصم"، فيتحسب إيراد.</div>
+</section>
+
 <section class="page" id="p-cats" hidden>
   <div class="topline"><div><h2>البنود</h2><div class="muted">البنود الأساسية ثابتة، وتقدر تضيف وتعدّل بنودك</div></div><button class="btn primary" data-add="cats">+ بند</button></div>
   <div class="psbox noprint"><input type="search" class="psearch" placeholder="ابحث في البنود…" aria-label="بحث في الصفحة"><span class="muted pscount"></span></div>
@@ -365,7 +375,14 @@ const KM={
  capital:{l:'رأس مال',ic:'users',c:'in',h:'شريك حط فلوس'},
  withdraw:{l:'مسحوبات شريك',ic:'wallet',c:'out',h:'شريك سحب فلوس'},
  transfer:{l:'تحويل',ic:'swap',c:'mid',h:'بين بنك وخزينة'},
- settle:{l:'تسوية مع رأس المال',ic:'swap',c:'mid',h:'خصم مسحوبات زيادة من رأس مال شريك'}};
+ settle:{l:'تسوية مع رأس المال',ic:'swap',c:'mid',h:'خصم مسحوبات زيادة من رأس مال شريك'},
+ dep_in:{l:'استلمت تأمين',ic:'in',c:'in',h:'من مستأجر أو جهة – بيترد بعدين',g:'dep'},
+ dep_ret:{l:'رجّعت تأمين',ic:'out',c:'out',h:'رديت تأمين كنت استلمته',g:'dep'},
+ dep_keep:{l:'خصم من تأمين مستلم',ic:'bill',c:'mid',h:'خصمت من التأمين (تلفيات/متأخرات) فبقى إيراد',g:'dep'},
+ dep_out:{l:'دفعت تأمين',ic:'out',c:'out',h:'لجهة زي الكهربا أو المياه أو مالك – بيرجعلك',g:'dep'},
+ dep_back:{l:'استرديت تأمين',ic:'in',c:'in',h:'رجعلك تأمين كنت دفعته',g:'dep'},
+ dep_lost:{l:'تأمين مدفوع مش هيرجع',ic:'bill',c:'mid',h:'اتخصم منك فبقى مصروف',g:'dep'}};
+const DEP_IN=['dep_in','dep_back'],DEP_HOLDER=['dep_in','dep_ret','dep_keep'],DEP_PARTY=['dep_out','dep_back','dep_lost'],DEP_ACC=['dep_in','dep_ret','dep_out','dep_back'];
 const K=Object.fromEntries(Object.entries(KM).map(([k,v])=>[k,v.l]));
 const CATS={expense:['خدمات المنطقة الصناعية','أتعاب محاسب قانوني','أتعاب محاماة واستشارات قانونية','كهرباء','مياه','صيانة وإصلاحات','أجور وعمالة','ضرائب ورسوم','عمولات بنكية','تأمين','نظافة وأمن','دعاية وسمسرة','مصاريف أخرى'],asset:['أرض','بناء وخرسانة','تشطيبات','تأسيس كهرباء وسباكة','مصاعد ومعدات','تراخيص وتصميم هندسي','إشراف هندسي واستشارات','أثاث وتجهيزات','أخرى رأسمالية'],income:['فوائد بنكية','غرامات تأخير','إيرادات أخرى']};
 const COLS=['partners','accounts','units','parties','cats','settings','txns'];
@@ -389,14 +406,14 @@ const pocket=t=>['expense','asset','payment'].includes(t.kind)&&t.partner&&!t.ac
 const sum=f=>S.txns.filter(f).reduce((s,t)=>s+(+t.amount||0),0);
 function balances(){const b={};S.accounts.forEach(a=>b[a.id]=0);
   for(const t of S.txns){const a=+t.amount||0;
-    if(IN.includes(t.kind)){if(t.acc in b)b[t.acc]+=a}
+    if(IN.includes(t.kind)||DEP_IN.includes(t.kind)){if(t.acc in b)b[t.acc]+=a}
     else if(t.kind==='transfer'){if(t.acc in b)b[t.acc]-=a;if(t.to in b)b[t.to]+=a}
     else if(t.acc&&t.acc in b)b[t.acc]-=a}
   return b}
 function opStart(){const st=S.settings.find(x=>x.id==='main');if(st&&st.opStart)return st.opStart;const r=S.txns.filter(t=>t.kind==='rent'&&t.date).map(t=>t.date).sort()[0];return r||null}
 const opManual=()=>!!S.settings.find(x=>x.id==='main'&&x.opStart);
 const isPre=t=>isCost(t,'expense')&&(()=>{const o=opStart();return !o||(t.date||'')<o})();
-function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>t.kind==='income'&&m(t)),exp=sum(t=>isCost(t,'expense')&&!isPre(t)&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
+function pl(pre=''){const m=t=>(t.date||'').startsWith(pre);const rent=sum(t=>t.kind==='rent'&&m(t)),inc=sum(t=>(t.kind==='income'||t.kind==='dep_keep')&&m(t)),exp=sum(t=>((isCost(t,'expense')&&!isPre(t))||t.kind==='dep_lost')&&m(t));return{rent,inc,exp,net:rent+inc-exp}}
 function partnersStat(){const net=pl().net;return S.partners.map(p=>{
   const pk=sum(t=>pocket(t)&&t.partner===p.id),stl=sum(t=>t.kind==='settle'&&t.partner===p.id),cap=sum(t=>t.kind==='capital'&&t.partner===p.id)+pk-stl,wd=sum(t=>t.kind==='withdraw'&&t.partner===p.id)-stl,share=net*(+p.share||0)/100;
   return{p,cap,pk,wd,stl,gross:cap+stl,wdGross:wd+stl,share,due:share-wd,eq:cap+share-wd}})}
@@ -406,7 +423,10 @@ function partyStat(id){const billed=sum(t=>t.kind==='bill'&&t.party===id),paid=s
 const monthsBetween=(a,b)=>{if(!a)return 0;const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return Math.max(0,(y2-y1)*12+(m2-m1)+1)};
 function unitStat(u){const exp=monthsBetween(u.start,thisMonth)*(+u.rent||0),got=sum(t=>t.kind==='rent'&&t.unit===u.id);return{exp,got,due:exp-got}}
 const sorted=()=>[...S.txns].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
-const sign=t=>IN.includes(t.kind)?1:(t.kind==='transfer'||t.kind==='bill'||t.kind==='settle')?0:-1;
+const sign=t=>IN.includes(t.kind)||DEP_IN.includes(t.kind)?1:['transfer','bill','settle','dep_keep','dep_lost'].includes(t.kind)?0:-1;
+function depHeld(){const m={};S.txns.forEach(t=>{if(!DEP_HOLDER.includes(t.kind))return;const k=t.unit?'u:'+t.unit:'p:'+t.party;m[k]=(m[k]||0)+(t.kind==='dep_in'?1:-1)*(+t.amount||0)});return m}
+function depPaid(){const m={};S.txns.forEach(t=>{if(!DEP_PARTY.includes(t.kind))return;m[t.party]=(m[t.party]||0)+(t.kind==='dep_out'?1:-1)*(+t.amount||0)});return m}
+const holderName=k=>k.startsWith('u:')?(()=>{const u=byId('units',k.slice(2));return u?(u.tenant?u.tenant+' – '+u.name:u.name):'—'})():byId('parties',k.slice(2))?.name||'—';
 
 /* ================= storage (Firebase → Claude → local) ================= */
 const CFG=window.FIREBASE_CONFIG,CO=window.COMPANY_ID||'main';
@@ -460,7 +480,7 @@ $('l-reset').addEventListener('click',async()=>{const em=$('l-email').value.trim
 $('logout').addEventListener('click',()=>{if(au)au.signOut(auth)});
 
 /* ================= navigation ================= */
-const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['cats','البنود','list'],['reports','التقارير','chart'],['balance','الميزانية والتقييم','bank'],['backup','استيراد ونسخ احتياطي','save']];
+const NAV=[['home','الرئيسية','dash'],['txns','الحركات','list'],['parties','المتعاملين','hat'],['rent','الإيجارات','key'],['accounts','البنوك والخزينة','bank'],['partners','الشركاء','users'],['deposits','التأمينات','key'],['cats','البنود','list'],['reports','التقارير','chart'],['balance','الميزانية والتقييم','bank'],['backup','استيراد ونسخ احتياطي','save']];
 $('side').innerHTML=`<button class="newbtn" data-new="">${ic('plus')} حركة جديدة</button>`+NAV.map(([k,l,i])=>`<button class="navbtn" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 $('tabbar').innerHTML=[['home','الرئيسية','dash'],['txns','الحركات','list']].map(([k,l,i])=>`<button class="tab" data-go="${k}">${ic(i)}<span>${l}</span></button>`).join('')+
   `<button class="tab plus" data-new="" aria-label="حركة جديدة"><span class="c">${ic('plus')}</span></button>`+
@@ -471,7 +491,7 @@ function go(p,id){
   page=p;if(p==='cat')catOpen=id;if(p==='party')partyOpen=id;if(p==='partner')partnerOpen=id;
   document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='p-'+p);
   const nav=p==='party'?'parties':p==='partner'?'partners':p==='cat'?'reports':p;
-  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','cats','reports','balance','backup'].includes(nav)))});
+  document.querySelectorAll('[data-go]').forEach(b=>{if(b.classList.contains('navbtn')||b.classList.contains('tab'))b.classList.toggle('active',b.dataset.go===nav||(b.dataset.go==='more'&&['rent','accounts','partners','deposits','cats','reports','balance','backup'].includes(nav)))});
   if(p!=='party'&&p!=='partner'&&p!=='cat')try{history.replaceState(null,'','#'+p)}catch(e){}
   render();window.scrollTo({top:0});
 }
@@ -482,9 +502,9 @@ function moreScreen(){
 
 /* ================= render pages ================= */
 function txRow(t,extra){const k=KM[t.kind]||{},s=sign(t),a=+t.amount||0;
-  const who=t.party?nm('parties',t.party):t.kind==='rent'?nm('units',t.unit):(t.kind==='capital'||t.kind==='withdraw'||t.kind==='settle')?nm('partners',t.partner):t.kind==='transfer'?nm('accounts',t.acc)+' ← '+nm('accounts',t.to):esc(t.cat||k.l);
+  const who=t.party?nm('parties',t.party):(t.kind==='rent'||(t.unit&&KM[t.kind]?.g==='dep'))?esc(holderName('u:'+t.unit)):(t.kind==='capital'||t.kind==='withdraw'||t.kind==='settle')?nm('partners',t.partner):t.kind==='transfer'?nm('accounts',t.acc)+' ← '+nm('accounts',t.to):esc(t.cat||k.l);
   const preTag=isPre(t)?' · <span class="pill warn">تحت التأسيس</span>':'';
-  const from=t.kind==='bill'?'بدون حركة فلوس':t.kind==='settle'?'خصم من رأس المال – بدون حركة فلوس':pocket(t)?'من جيب '+nm('partners',t.partner):t.kind==='transfer'?'':nm('accounts',t.acc);
+  const from=t.kind==='bill'||t.kind==='dep_keep'||t.kind==='dep_lost'?'بدون حركة فلوس':t.kind==='settle'?'خصم من رأس المال – بدون حركة فلوس':pocket(t)?'من جيب '+nm('partners',t.partner):t.kind==='transfer'?'':nm('accounts',t.acc);
   return `<button class="r" data-tx="${esc(t.id)}"><span class="ic ${k.c}">${ic(k.ic)}</span><span><div class="t">${who}</div><div class="s">${k.l}${t.cat&&t.party?' · '+esc(t.cat):''}${from?' · '+from:''}${t.note?' · '+esc(t.note):''}${preTag}</div></span><span class="a"><span class="num ${s>0?'pos':s<0?'neg':''}">${s>0?'+':s<0?'−':''}${money(a)}</span><small>${extra||esc(t.date)}</small></span></button>`}
 const empty=(t,btn)=>`<div class="empty">${t}${btn?`<div style="margin-top:12px">${btn}</div>`:''}</div>`;
 const metric=(l,v,cls,big,link)=>link?`<button class="card mlink" ${link}><div class="metric-label">${l}<span class="chev">‹</span></div><div class="metric ${big?'big':''}">${fmt(v,cls)}</div></button>`:`<div class="card"><div class="metric-label">${l}</div><div class="metric ${big?'big':''}">${fmt(v,cls)}</div></div>`;
@@ -497,7 +517,7 @@ function render(){
   $('quick').innerHTML=['expense','payment','bill','rent','capital','transfer'].map(k=>`<button class="qbtn" data-new="${k}"><span class="ic ${KM[k].c}">${ic(KM[k].ic)}</span>${KM[k].l}</button>`).join('');
   $('home-acc').innerHTML=S.accounts.length?S.accounts.map(a=>`<button class="r" data-edit="accounts:${esc(a.id)}"><span class="ic mid">${ic(a.type==='cash'?'wallet':'bank')}</span><span><div class="t">${esc(a.name)}</div><div class="s">${a.type==='cash'?'خزينة':'بنك'}</div></span><span class="a">${fmt(b[a.id])}</span></button>`).join(''):empty('لسه مفيش حسابات',`<button class="btn primary" data-add="accounts">+ أضف بنك أو خزينة</button>`);
   const rec=sorted().slice(0,6);$('home-recent').innerHTML=rec.length?rec.map(t=>txRow(t)).join(''):empty('لسه مفيش حركات',`<button class="btn primary" data-new="">+ سجّل أول حركة</button>`);
-  renderTxns();renderParties();renderParty();renderPartner();renderRent();renderAccounts();renderPartners();renderCats();renderReports();renderBalance();renderCat();
+  renderTxns();renderParties();renderParty();renderPartner();renderRent();renderAccounts();renderPartners();renderCats();renderReports();renderBalance();renderCat();renderDeposits();
   pageSearch(document.querySelector('.page:not([hidden])'));
 }
 function renderTxns(){
@@ -560,7 +580,7 @@ function renderParty(){
   $('pd-name').textContent=p.name;$('pd-sub').textContent=[p.trade,p.phone].filter(Boolean).join(' · ');
   $('pd-actions').innerHTML=`<button class="btn primary" data-new="payment" data-party-pre="${esc(p.id)}">+ دفعة</button><button class="btn" data-new="bill" data-party-pre="${esc(p.id)}">+ فاتورة</button><button class="btn" data-print="1">طباعة / PDF</button><button class="btn" data-edit="parties:${esc(p.id)}" aria-label="تعديل">${ic('edit')}</button>`;
   $('pd-metrics').innerHTML=metric('الفواتير',st.billed)+metric('الدفعات',st.paid)+`<div class="card"><div class="metric-label">الرصيد</div><div class="metric">${st.bal>0.004?fmt(st.bal,'neg'):st.bal<-0.004?fmt(-st.bal):fmt(0,'pos')}</div><div class="muted">${st.bal>0.004?'ليه عندك':st.bal<-0.004?'دفعات مقدمة':'الحساب مقفول'}</div></div>`;
-  let run=0;const rows=S.txns.filter(t=>t.party===p.id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0)).map(t=>{run+=t.kind==='bill'?+t.amount:-t.amount;return txRow(t,esc(t.date)+' · رصيد '+money(run))});
+  let run=0;const rows=S.txns.filter(t=>t.party===p.id&&(t.kind==='bill'||t.kind==='payment')).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0)).map(t=>{run+=t.kind==='bill'?+t.amount:-t.amount;return txRow(t,esc(t.date)+' · رصيد '+money(run))});
   $('pd-stmt').innerHTML=rows.length?rows.reverse().join(''):empty('مفيش حركات لسه');
 }
 function renderRent(){
@@ -592,20 +612,21 @@ function bookAssets(){const b={};Object.keys(ACLS).forEach(k=>b[k]=0);
 function renderBalance(){
   const bal=balances(),cash=Object.values(bal).reduce((s,x)=>s+x,0),ba=bookAssets();
   const adv=S.parties.reduce((s,q)=>s+Math.max(0,-partyStat(q.id).bal),0),owe=S.parties.reduce((s,q)=>s+Math.max(0,partyStat(q.id).bal),0);
-  const fixed=Object.values(ba).reduce((s,x)=>s+x,0),totA=cash+fixed+adv,eqBook=totA-owe;
+  const dIn=Object.values(depHeld()).reduce((s,v)=>s+v,0),dOut=Object.values(depPaid()).reduce((s,v)=>s+v,0);
+  const fixed=Object.values(ba).reduce((s,x)=>s+x,0),totA=cash+fixed+adv+dOut,eqBook=totA-owe-dIn;
   const V=valDoc(),vals=V.values||{},asg=V.assign||{};
   const mv=k=>vals[k]===undefined||vals[k]===''||vals[k]===null?(k==='preop'?0:ba[k]):+vals[k];
   const keys=Object.keys(ACLS).filter(k=>ba[k]>0||(vals[k]!==undefined&&vals[k]!==''));
   const reval=keys.reduce((s,k)=>s+mv(k)-ba[k],0),eqMkt=eqBook+reval;
-  $('bl-metrics').innerHTML=metric('إجمالي الأصول (بالتكلفة)',totA)+metric('الالتزامات',owe,owe>0?'neg':'')+metric('حقوق الشركاء (بالتكلفة)',eqBook)+`<div class="card"><div class="metric-label">قيمة الشركة بالسعر السوقي</div><div class="metric big">${fmt(eqMkt)}</div><div class="muted">${reval>=0?'ربح':'خسارة'} تقييم ${money(Math.abs(reval))}</div></div>`;
+  $('bl-metrics').innerHTML=metric('إجمالي الأصول (بالتكلفة)',totA)+metric('الالتزامات',owe+dIn,owe+dIn>0?'neg':'')+metric('حقوق الشركاء (بالتكلفة)',eqBook)+`<div class="card"><div class="metric-label">قيمة الشركة بالسعر السوقي</div><div class="metric big">${fmt(eqMkt)}</div><div class="muted">${reval>=0?'ربح':'خسارة'} تقييم ${money(Math.abs(reval))}</div></div>`;
   const kv=(l,v,cls,sub)=>`<div class="kv ${cls||''}"><span>${l}${sub?` <span class="muted">${sub}</span>`:''}</span>${fmt(v)}</div>`;
   $('bl-assets').innerHTML=`<div class="muted" style="margin:4px 0">النقدية</div>`+S.accounts.map(a=>kv(esc(a.name),bal[a.id],'',a.type==='cash'?'خزينة':'بنك')).join('')+kv('إجمالي النقدية',cash,'total')+
     `<div class="muted" style="margin:12px 0 4px">الأصول الثابتة (بالتكلفة)</div>`+(keys.length?keys.map(k=>kv(ACLS[k],ba[k])).join(''):'<div class="muted">لسه مفيش</div>')+
-    (adv?kv('دفعات مقدمة للمتعاملين',adv,'','مستنية فواتير'):'')+kv('إجمالي الأصول',totA,'total');
+    (adv?kv('دفعات مقدمة للمتعاملين',adv,'','مستنية فواتير'):'')+(dOut?kv('تأمينات مدفوعة للغير',dOut,'','بترجع'):'')+kv('إجمالي الأصول',totA,'total');
   const ps=partnersStat(),tot=S.partners.reduce((s,p)=>s+(+p.share||0),0);
-  $('bl-liab').innerHTML=`<div class="muted" style="margin:4px 0">الالتزامات</div>`+kv('مستحق للمتعاملين',owe)+
+  $('bl-liab').innerHTML=`<div class="muted" style="margin:4px 0">الالتزامات</div>`+kv('مستحق للمتعاملين',owe)+(dIn?kv('تأمينات مستلمة من الغير',dIn,'','لازم ترجع'):'')+
     `<div class="muted" style="margin:12px 0 4px">حقوق الشركاء</div>`+ps.map(x=>kv(esc(x.p.name),x.eq,'',`رأس مال ${money(x.cap)} ${x.due<0?'− مسحوب زيادة '+money(-x.due):'+ أرباح مستحقة '+money(x.due)}`)).join('')+
-    kv('إجمالي الالتزامات وحقوق الشركاء',owe+ps.reduce((s,x)=>s+x.eq,0),'total')+
+    kv('إجمالي الالتزامات وحقوق الشركاء',owe+dIn+ps.reduce((s,x)=>s+x.eq,0),'total')+
     (Math.abs(tot-100)>0.01&&S.partners.length?`<p class="neg" style="font-size:13px">مجموع نسب الأرباح ${tot}% – لازم يكون 100% عشان الميزانية تتوازن</p>`:'');
   // valuation table
   if(!document.activeElement||!document.activeElement.classList.contains('vin')){
@@ -616,14 +637,22 @@ function renderBalance(){
   // settlement
   $('st-assign').innerHTML=keys.filter(k=>mv(k)>0).map(k=>`<div class="fld" style="margin:10px 0"><span class="l">${ACLS[k]} – ${money(mv(k))}</span><div class="chips"><button class="chip ${!asg[k]?'on':''}" data-asg="${k}:">يتباع</button>${S.partners.map(p=>`<button class="chip ${asg[k]===p.id?'on':''}" data-asg="${k}:${esc(p.id)}">ياخده ${esc(p.name)}</button>`).join('')}</div></div>`).join('')||'';
   if(ps.length){
-    const sold=keys.filter(k=>!asg[k]||!byId('partners',asg[k])).reduce((s,k)=>s+mv(k),0),pool=cash+adv-owe+sold;
-    $('st-result').innerHTML=`<div class="kv"><span>الكاش المتاح للتوزيع <span class="muted">النقدية + الدفعات المقدمة − الالتزامات + الأصول اللي هتتباع</span></span>${fmt(pool)}</div>`+ps.map(x=>{const ent=x.eq+sh(x),took=keys.filter(k=>asg[k]===x.p.id).reduce((s,k)=>s+mv(k),0),c=ent-took;
+    const sold=keys.filter(k=>!asg[k]||!byId('partners',asg[k])).reduce((s,k)=>s+mv(k),0),pool=cash+adv+dOut-owe-dIn+sold;
+    $('st-result').innerHTML=`<div class="kv"><span>الكاش المتاح للتوزيع <span class="muted">النقدية + الدفعات المقدمة والتأمينات اللي ليك − الالتزامات والتأمينات اللي عليك + الأصول اللي هتتباع</span></span>${fmt(pool)}</div>`+ps.map(x=>{const ent=x.eq+sh(x),took=keys.filter(k=>asg[k]===x.p.id).reduce((s,k)=>s+mv(k),0),c=ent-took;
       return `<div class="card" style="margin-top:10px"><b>${esc(x.p.name)}</b><div class="kv"><span>حقه بالسعر السوقي</span>${fmt(ent)}</div>${took?`<div class="kv"><span>ياخد أصول: ${keys.filter(k=>asg[k]===x.p.id).map(k=>ACLS[k]).join('، ')}</span>${fmt(took)}</div>`:''}<div class="kv total"><span>${c>=0?'ياخد كاش':'يدفع فرق'}</span>${fmt(Math.abs(c),c>=0?'pos':'neg')}</div></div>`}).join('');
   }else $('st-result').innerHTML='';
 }
 let vT;
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vk;if(!k)return;clearTimeout(vT);vT=setTimeout(()=>{const V=valDoc(),v=e.target.value;const values={...(V.values||{})};if(v==='')delete values[k];else values[k]=+v;put('settings',{...V,id:'valuation',values,assign:V.assign||{},date:today});if(local)return;},500)});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.vk){e.target.blur();renderBalance()}});
+function renderDeposits(){
+  const h=depHeld(),pd=depPaid(),hin=Object.values(h).reduce((s,v)=>s+Math.max(0,v),0),pout=Object.values(pd).reduce((s,v)=>s+Math.max(0,v),0);
+  $('dp-metrics').innerHTML=metric('تأمينات معاك (لازم ترجع)',hin,hin>0?'neg':'')+metric('تأمينات ليك عند الغير',pout);
+  const last=(f)=>sorted().find(f);
+  $('dp-in').innerHTML=Object.keys(h).length?Object.entries(h).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const lt=last(t=>DEP_HOLDER.includes(t.kind)&&(k==='u:'+t.unit||k==='p:'+t.party));
+    return `<div class="r" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="ic in">${ic('key')}</span><span><div class="t">${esc(holderName(k))}</div><div class="s">معاك ${money(v)}${lt?' · آخر حركة '+esc(lt.date):''}</div></span><span class="actions">${v>0.004?`<button class="btn sm" data-new="dep_ret" data-holder-pre="${esc(k)}" data-amt="${Math.round(v*100)/100}">رد</button><button class="btn sm" data-new="dep_keep" data-holder-pre="${esc(k)}">خصم</button>`:'<span class="pill ok">اترد</span>'}</span></div>`}).join(''):empty('لسه مفيش تأمينات مستلمة',`<button class="btn primary" data-new="dep_in">+ استلمت تأمين</button>`);
+  $('dp-out').innerHTML=Object.keys(pd).length?Object.entries(pd).sort((a,b)=>b[1]-a[1]).map(([id,v])=>`<div class="r" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="ic mid">${ic('bank')}</span><span><div class="t">${nm('parties',id)}</div><div class="s">ليك ${money(v)}</div></span><span class="actions">${v>0.004?`<button class="btn sm" data-new="dep_back" data-party-pre="${esc(id)}" data-amt="${Math.round(v*100)/100}">استرديت</button><button class="btn sm" data-new="dep_lost" data-party-pre="${esc(id)}">مش هيرجع</button>`:'<span class="pill ok">رجع</span>'}</span></div>`).join(''):empty('لسه مفيش تأمينات مدفوعة');
+}
 function renderCat(){
   if(page!=='cat')return;const c=catOpen;
   const l=sorted().filter(t=>t.cat===c&&(t.kind==='asset'||t.kind==='expense'||t.kind==='bill'||t.kind==='income'));
@@ -682,12 +711,14 @@ let W=null;
 function newTx(kind,pre={}){W={step:kind?2:1,kind:kind||'',amount:'',date:today,month:thisMonth,acc:'',to:'',partner:'',party:'',cat:'',unit:'',note:'',src:'',...pre};
   if(!W.src&&S.accounts[0])W.src='a:'+S.accounts[0].id;if(!W.acc&&S.accounts[0])W.acc=S.accounts[0].id;
   openSheet(wizard)}
-function editTx(t){W={step:3,...t,amount:String(t.amount),src:t.acc?'a:'+t.acc:t.partner?'p:'+t.partner:''};openSheet(wizard)}
+function editTx(t){W={step:3,...t,amount:String(t.amount),src:t.acc?'a:'+t.acc:t.partner?'p:'+t.partner:'',holder:t.unit?'u:'+t.unit:t.party?'p:'+t.party:''};openSheet(wizard)}
 function wizard(){
   const dots=n=>`<div class="dots">${[1,2,3].map(i=>`<i class="${i===n?'on':''}"></i>`).join('')}</div>`;
   backBtn(W.step>1);
   if(W.step===1){title(W.id?'نوع الحركة':'حركة جديدة');foot('');
-    $('s-body').innerHTML=dots(1)+`<div class="kinds">${Object.entries(KM).map(([k,v])=>`<button class="kind ${W.kind===k?'on':''}" data-kind="${k}"><span class="ic ${v.c}">${ic(v.ic)}</span>${v.l}<span class="muted" style="font-weight:400">${v.h}</span></button>`).join('')}</div>`;return}
+    const tile=([k,v])=>`<button class="kind ${W.kind===k?'on':''}" data-kind="${k}"><span class="ic ${v.c}">${ic(v.ic)}</span>${v.l}<span class="muted" style="font-weight:400">${v.h}</span></button>`;
+    if(W.depMenu){$('s-body').innerHTML=dots(1)+`<button class="btn sm" data-depmenu="0" style="margin-bottom:10px">→ كل الأنواع</button><div class="muted" style="margin-bottom:8px;font-weight:700">تأمين استلمته (ليهم عندك)</div><div class="kinds">${['dep_in','dep_ret','dep_keep'].map(k=>tile([k,KM[k]])).join('')}</div><div class="muted" style="margin:14px 0 8px;font-weight:700">تأمين دفعته (ليك عندهم)</div><div class="kinds">${['dep_out','dep_back','dep_lost'].map(k=>tile([k,KM[k]])).join('')}</div>`;return}
+    $('s-body').innerHTML=dots(1)+`<div class="kinds">${Object.entries(KM).filter(([,v])=>!v.g).map(tile).join('')}<button class="kind ${KM[W.kind]?.g==='dep'?'on':''}" data-depmenu="1"><span class="ic mid">${ic('key')}</span>تأمينات<span class="muted" style="font-weight:400">استلمت أو دفعت تأمين، ورده</span></button></div>`;return}
   const km=KM[W.kind];
   if(W.step===2){title(km.l);
     $('s-body').innerHTML=dots(2)+`<div class="amount"><div class="k">المبلغ بالجنيه</div><div class="v num" id="amt">${W.amount?esc(Number(W.amount.replace(/\.$/,'')).toLocaleString('en-US',{maximumFractionDigits:2}))+(W.amount.endsWith('.')?'.':''):'0'}</div></div>
@@ -709,6 +740,10 @@ function wizard(){
   if(['expense','asset','payment'].includes(k))h+=f('اتدفعت منين؟',chips('src',srcL,'accounts','حساب جديد'));
   if(['rent','income','capital'].includes(k))h+=f('دخلت فين؟',chips('acc',accL,'accounts','حساب جديد'));
   if(k==='withdraw')h+=f('اتسحبت من',chips('acc',accL,'accounts','حساب جديد'));
+  if(DEP_HOLDER.includes(k)){const held=depHeld();h+=f(k==='dep_in'?'استلمته من مين؟':'تأمين مين؟',`<div class="chips">${S.units.map(u=>{const v='u:'+u.id;return`<button class="chip ${W.holder===v?'on':''}" data-pick="holder" data-val="${esc(v)}">${esc(u.tenant||u.name)}${u.tenant?` <small>${esc(u.name)}</small>`:''}${held[v]?` <small>معاك ${money(held[v])}</small>`:''}</button>`}).join('')}${S.parties.map(p=>{const v='p:'+p.id;return`<button class="chip ${W.holder===v?'on':''}" data-pick="holder" data-val="${esc(v)}">${esc(p.name)}${held[v]?` <small>معاك ${money(held[v])}</small>`:''}</button>`}).join('')}<button class="chip add" data-addfor="units:holder">+ وحدة/مستأجر</button><button class="chip add" data-addfor="parties:holder">+ جهة</button></div>`)}
+  if(DEP_PARTY.includes(k)){const pd=depPaid();h+=f(k==='dep_out'?'دفعته لمين؟':'التأمين اللي عند مين؟',`<div class="chips">${S.parties.map(p=>`<button class="chip ${W.party===p.id?'on':''}" data-pick="party" data-val="${esc(p.id)}">${esc(p.name)}${pd[p.id]?` <small>ليك ${money(pd[p.id])}</small>`:''}</button>`).join('')}<button class="chip add" data-addfor="parties:party">+ جهة جديدة</button></div>`)}
+  if(DEP_ACC.includes(k))h+=f(DEP_IN.includes(k)?'دخل فين؟':'اتدفع منين؟',chips('acc',accL,'accounts','حساب جديد'));
+  if(k==='dep_keep'||k==='dep_lost')h+=`<div class="notice">${k==='dep_keep'?'المبلغ هيتشال من التأمين اللي معاك ويتحسب إيراد للشركة.':'المبلغ هيتشال من التأمين اللي ليك ويتحسب مصروف على الشركة.'} مفيش فلوس بتتحرك.</div>`;
   if(k==='transfer')h+=f('من',chips('acc',accL,'accounts','حساب جديد'))+f('إلى',chips('to',accL,'accounts','حساب جديد'));
   h+=`<div class="two">${f('التاريخ',`<input type="date" id="w-date" value="${esc(W.date)}">`)}${k==='rent'?f('عن شهر',`<input type="month" id="w-month" value="${esc(W.month||'')}">`):'<span></span>'}</div>`;
   h+=f('ملاحظة (اختياري)',`<input id="w-note" value="${esc(W.note)}" placeholder="${k==='bill'?'رقم الفاتورة أو وصف الشغل':'تفاصيل'}">`)+`<div class="err" id="w-err"></div>`;
@@ -728,6 +763,9 @@ function saveTx(){
   const t={id:W.id||uid(),kind:k,date:W.date||today,amount:amt,note:(W.note||'').trim(),acc:'',to:'',partner:'',party:'',cat:'',unit:'',month:'',at:W.at||Date.now()};
   if(!(amt>0))return err('المبلغ مش مظبوط');
   if(k==='payment'||k==='bill'){if(!W.party)return err('اختار المتعامل');t.party=W.party}
+  if(DEP_HOLDER.includes(k)){if(!W.holder)return err('اختار المستأجر أو الجهة');if(W.holder.startsWith('u:'))t.unit=W.holder.slice(2);else t.party=W.holder.slice(2)}
+  if(DEP_PARTY.includes(k)){if(!W.party)return err('اختار الجهة');t.party=W.party}
+  if(DEP_ACC.includes(k)){if(!W.acc)return err('اختار الحساب');t.acc=W.acc}
   if(['expense','asset','bill','income'].includes(k)){if(!W.cat)return err('اختار البند');t.cat=W.cat}
   if(['expense','asset','payment'].includes(k)){if(!W.src)return err('اختار اتدفعت منين');if(W.src.startsWith('a:'))t.acc=W.src.slice(2);else t.partner=W.src.slice(2)}
   if(['rent','income','capital','withdraw','transfer'].includes(k)){if(!W.acc)return err('اختار الحساب');t.acc=W.acc}
@@ -864,7 +902,7 @@ document.addEventListener('click',e=>{
   if(d.close)closeSheet();
   if(d.go!==undefined){if(d.go==='txns'&&b.classList.contains('mlink')){$('q').value='';$('fa').value='';$('fk').value=d.fk||'';$('ff').value=d.fm?d.fm+'-01':'';$('ft').value=d.fm?monthEnd(d.fm):''}
     go(d.go);if(d.anchor){const el=$(d.anchor);if(el)setTimeout(()=>el.closest('.panel').scrollIntoView({behavior:'smooth',block:'start'}),60)}return}
-  if(d.new!==undefined){const pre={};if(d.amt)pre.amount=String(d.amt);if(d.partyPre)pre.party=d.partyPre;if(d.partnerPre)pre.partner=d.partnerPre;if(d.unitPre){pre.unit=d.unitPre;const u=byId('units',d.unitPre);if(u&&u.rent)pre.amount=String(u.rent)}
+  if(d.new!==undefined){const pre={};if(d.holderPre)pre.holder=d.holderPre;if(d.amt)pre.amount=String(d.amt);if(d.partyPre)pre.party=d.partyPre;if(d.partnerPre)pre.partner=d.partnerPre;if(d.unitPre){pre.unit=d.unitPre;const u=byId('units',d.unitPre);if(u&&u.rent)pre.amount=String(u.rent)}
     if(d.new==='bill'&&d.partyPre){const bal=partyStat(d.partyPre).bal;if(bal<0)pre.amount=String(Math.round(-bal*100)/100)}
     newTx(d.new,pre);return}
   if(d.add){openSheet(entityForm(d.add));return}
@@ -883,14 +921,15 @@ document.addEventListener('click',e=>{
   if(d.copystmt){copyStmt();return}
   if(d.tx){const t=byId('txns',d.tx);if(t)editTx(t);return}
   if(!W)return;
-  if(d.kind){W.kind=d.kind;W.cat='';W.step=W.id&&parseFloat(W.amount)>0?3:2;wizard();return}
+  if(d.depmenu!==undefined){W.depMenu=d.depmenu==='1';wizard();return}
+  if(d.kind){W.depMenu=false;W.kind=d.kind;W.cat='';W.step=W.id&&parseFloat(W.amount)>0?3:2;wizard();return}
   if(d.key){keyIn(d.key);return}
   if(d.next){nextFromAmount();return}
   if(d.step){W.step=+d.step;wizard();return}
   if(d.pick){W[d.pick]=d.val;b.parentElement.closest('.sbody').querySelectorAll(`[data-pick="${d.pick}"]`).forEach(x=>x.classList.toggle('on',x===b));$('w-err').textContent='';return}
   if(d.addfor){const [type,field]=d.addfor.split(':');
     if(type==='cats'){push(entityForm('cats',null,id=>{W.cat=byId('cats',id)?.name||''},{group:W.kind==='bill'?'expense':W.kind}));return}
-    push(entityForm(type,null,id=>{W[field]=type==='accounts'&&field==='src'?'a:'+id:id}));return}
+    push(entityForm(type,null,id=>{W[field]=field==='holder'?(type==='units'?'u:':'p:')+id:type==='accounts'&&field==='src'?'a:'+id:id}));return}
   if(d.wsave){saveTx();return}
   if(d.wdel){delTx(b);return}
 });
@@ -927,7 +966,7 @@ function buildTemplate(){
   const main=sheetXml([XL_COLS.map(c=>({v:c[1],s:1}))],{cols:XL_COLS.map((c,i)=>({w:c[2],s:i===0?2:i===2?3:0})),freeze:true,valid});
   const lst=sheetXml(lrows,{cols:lists.map(()=>({w:28})),freeze:true});
   const help=[[{v:'طريقة الاستخدام',s:1},''],['1','اكتب كل حركة في صف لوحدها في ورقة "الحركات". التاريخ مثلاً 2026-03-15'],['2','اختار النوع والحساب والمتعامل والشريك والبند والوحدة من القوائم (السهم جنب الخانة)، عشان الأسماء تتطابق مع البرنامج'],['3','اسم متعامل أو بند جديد: اكتبه في آخر العمود بتاعه في ورقة "القوائم" وهيظهر في الاختيارات، والبرنامج هيضيفه لوحده وقت الاستيراد'],['4','الحسابات والشركاء والوحدات لازم تكون مضافة في البرنامج الأول، وبعدين نزّل القالب من جديد'],['5','لو استوردت نفس الملف مرتين، الحركات مش بتتكرر'],['',''],[{v:'النوع',s:1},{v:'الخانات المطلوبة',s:1}],
-    ['مصروف / أرض وبناء','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، البند'],['دفعة تحت الحساب','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، المتعامل'],['فاتورة / إقفال حساب','التاريخ، المبلغ، المتعامل، البند – الحساب يفضل فاضي'],['تحصيل إيجار','التاريخ، المبلغ، الحساب اللي دخلت فيه، الوحدة، عن شهر (اختياري مثلاً 2026-03)'],['إيراد آخر','التاريخ، المبلغ، الحساب، البند'],['رأس مال / مسحوبات شريك','التاريخ، المبلغ، الحساب، الشريك'],['تسوية مع رأس المال','التاريخ، المبلغ، الشريك – من غير حساب'],['تحويل','التاريخ، المبلغ، الحساب (من)، إلى حساب'],['البيان / ملاحظة','اختياري لأي نوع']];
+    ['مصروف / أرض وبناء','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، البند'],['دفعة تحت الحساب','التاريخ، المبلغ، الحساب (أو "من جيب" شريك)، المتعامل'],['فاتورة / إقفال حساب','التاريخ، المبلغ، المتعامل، البند – الحساب يفضل فاضي'],['تحصيل إيجار','التاريخ، المبلغ، الحساب اللي دخلت فيه، الوحدة، عن شهر (اختياري مثلاً 2026-03)'],['إيراد آخر','التاريخ، المبلغ، الحساب، البند'],['رأس مال / مسحوبات شريك','التاريخ، المبلغ، الحساب، الشريك'],['تسوية مع رأس المال','التاريخ، المبلغ، الشريك – من غير حساب'],['استلمت / رجّعت تأمين','التاريخ، المبلغ، الحساب، والوحدة (المستأجر) أو المتعامل'],['دفعت / استرديت تأمين','التاريخ، المبلغ، الحساب، المتعامل (الجهة)'],['خصم من تأمين / تأمين مش هيرجع','التاريخ، المبلغ، الوحدة أو المتعامل – من غير حساب'],['تحويل','التاريخ، المبلغ، الحساب (من)، إلى حساب'],['البيان / ملاحظة','اختياري لأي نوع']];
   const hs=sheetXml(help,{cols:[{w:26},{w:90}]});
   const files=[
    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
@@ -988,6 +1027,9 @@ function rowToTx(o,ctx){
   if(['rent','income','capital','withdraw','transfer'].includes(kind)){const s=String(o.acc??'').trim();if(!s)return E('acc','«'+KL+'» محتاج حساب',ACC_FIX[kind]);if(/^من جيب/.test(s))return E('acc','«'+KL+'» مينفعش يكون «'+s+'»',ACC_FIX[kind]);const a=byName(S.accounts,s);if(!a)return E('acc','الحساب «'+s+'» مش موجود في البرنامج',NEW_ACC);t.acc=a.id}
   if(kind==='transfer'){const s=String(o.to??'').trim(),a=byName(S.accounts,s);if(!s)return E('to','التحويل محتاج الحساب اللي الفلوس راحت له','اختار في عمود «إلى حساب» البنك أو الخزينة اللي استلمت الفلوس');if(!a)return E('to','الحساب «'+s+'» مش موجود في البرنامج',NEW_ACC);if(a.id===t.acc)return E('to','التحويل من وإلى نفس الحساب','اختار حسابين مختلفين: «الحساب» اللي خرجت منه، و«إلى حساب» اللي دخلت فيه');t.to=a.id}
   if(kind==='capital'||kind==='withdraw'||kind==='settle'){const s=String(o.partner??'').trim(),p=byName(S.partners,s);if(!s)return E('partner','«'+KL+'» محتاج اسم الشريك','اختار الشريك من القائمة في عمود «الشريك»');if(!p)return E('partner','الشريك «'+s+'» مش موجود في البرنامج','ضيف الشريك من صفحة «الشركاء» ونزّل القالب من جديد');t.partner=p.id}
+  if(DEP_HOLDER.includes(kind)){const un=String(o.unit??'').trim(),pn=String(o.party??'').trim();if(un){const u=byName(S.units,un);if(!u)return E('unit','الوحدة «'+un+'» مش موجودة في البرنامج','ضيف الوحدة من صفحة «الإيجارات» ونزّل القالب من جديد');t.unit=u.id}else if(pn){const p=byName(S.parties,pn);if(p)t.party=p.id;else{const k2=norm(pn);ctx.parties[k2]=ctx.parties[k2]||{id:uid(),name:pn,trade:''};t.party=ctx.parties[k2].id}}else return E('unit','«'+KL+'» محتاج مين صاحب التأمين','اختار الوحدة (المستأجر) في عمود «الوحدة»، أو الجهة في عمود «المتعامل»')}
+  if(DEP_PARTY.includes(kind)){const pn=String(o.party??'').trim();if(!pn)return E('party','«'+KL+'» محتاج الجهة','اختار الجهة في عمود «المتعامل»، زي شركة الكهربا');const p=byName(S.parties,pn);if(p)t.party=p.id;else{const k2=norm(pn);ctx.parties[k2]=ctx.parties[k2]||{id:uid(),name:pn,trade:''};t.party=ctx.parties[k2].id}}
+  if(DEP_ACC.includes(kind)){const s=String(o.acc??'').trim(),a=byName(S.accounts,s);if(!s)return E('acc','«'+KL+'» محتاج حساب','اختار البنك أو الخزينة اللي الفلوس '+(DEP_IN.includes(kind)?'دخلت فيه':'خرجت منه'));if(!a)return E('acc','الحساب «'+s+'» مش موجود في البرنامج',NEW_ACC);t.acc=a.id}
   if(kind==='rent'){const s=String(o.unit??'').trim(),u=byName(S.units,s);if(!s)return E('unit','تحصيل الإيجار محتاج الوحدة','اختار الشقة أو المحل من عمود «الوحدة»');if(!u)return E('unit','الوحدة «'+s+'» مش موجودة في البرنامج','ضيف الوحدة من صفحة «الإيجارات» ونزّل القالب من جديد');t.unit=u.id;
     const mo=o.month;t.month=typeof mo==='number'?(toDate(mo)||date).slice(0,7):(()=>{const m=digits(mo).trim().match(/^(\d{4})[-\/.](\d{1,2})/)||digits(mo).trim().match(/^(\d{1,2})[-\/.](\d{4})$/);return m?(m[1].length===4?m[1]+'-'+pad2(m[2]):m[2]+'-'+pad2(m[1])):date.slice(0,7)})()}
   return{t}}
