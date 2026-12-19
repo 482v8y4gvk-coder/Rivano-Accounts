@@ -30,6 +30,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 html.printing{--bg:#fff;--card:#fff;--line:#d9e0e8;--text:#172536;--muted:#5b6b7d;--soft:#eef4fa;--soft2:#f8fafc;--shadow:none;--green:#16845b;--red:#c13d45;--blue:#2467a5;--gsoft:#e7f6ef;--rsoft:#fdebed;color-scheme:light}
 html.printing .noprint,html.printing .topline .btn{display:none!important}
+html.printing .r .t,html.printing .r .s{white-space:normal}html.printing .chev{display:none}
 @media print{header,.side,.tabbar,.sheetwrap,#toast,.noprint{display:none!important}.shell{display:block}main{padding:0!important;max-width:none}body{background:#fff;color:#000}.card,.panel{box-shadow:none;break-inside:avoid}.r{break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -853,18 +854,23 @@ async function makePDF(){
   openSheet(()=>{title('تجهيز الملف');foot('');backBtn(false);$('s-body').innerHTML='<div class="empty">جاري تجهيز ملف PDF…</div>'});
   try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}
   catch(e){$('s-body').innerHTML='<div class="empty">محتاج إنترنت أول مرة عشان أجهّز ملف PDF</div>';return}
-  const root=document.documentElement;root.classList.add('printing');
-  let canvas;
-  try{await new Promise(r=>setTimeout(r,80));canvas=await window.html2canvas(el,{scale:2,backgroundColor:'#ffffff',windowWidth:Math.max(innerWidth,900)})}
-  catch(e){root.classList.remove('printing');$('s-body').innerHTML='<div class="empty">تعذّر تجهيز الملف</div>';return}
-  root.classList.remove('printing');
+  const root=document.documentElement,sy=window.scrollY;root.classList.add('printing');window.scrollTo(0,0);
   const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'pt',format:'a4'});
-  const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=24,w=pw-2*m,k=canvas.width/w,pageH=Math.floor((ph-2*m)*k);
-  for(let y=0,i=0;y<canvas.height;y+=pageH,i++){
-    const c=document.createElement('canvas');c.width=canvas.width;c.height=Math.min(pageH,canvas.height-y);
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(canvas,0,y,c.width,c.height,0,0,c.width,c.height);
-    if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',m,m,w,c.height/k);
-  }
+  const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=24,w=pw-2*m;
+  let pages=0;
+  try{
+    await new Promise(r=>setTimeout(r,120));
+    const r=el.getBoundingClientRect(),W=Math.ceil(r.width),H=Math.ceil(el.scrollHeight),x=r.left+window.scrollX,y0=r.top+window.scrollY;
+    const sliceH=Math.floor(W*(ph-2*m)/w),scale=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+    // capture page by page so no canvas gets too big (iPhone blanks very large canvases)
+    for(let off=0;off<H;off+=sliceH){
+      const h=Math.min(sliceH,H-off);
+      const c=await window.html2canvas(el,{scale,backgroundColor:'#ffffff',x,y:y0+off,width:W,height:h,scrollX:0,scrollY:0,windowWidth:document.documentElement.clientWidth,windowHeight:window.innerHeight,useCORS:true,logging:false});
+      const data=c.toDataURL('image/jpeg',0.9);if(data.length<100)throw new Error('canvas');
+      if(pages)pdf.addPage();pdf.addImage(data,'JPEG',m,m,w,h*w/W);pages++;
+    }
+  }catch(e){root.classList.remove('printing');window.scrollTo(0,sy);$('s-body').innerHTML='<div class="empty">تعذّر تجهيز الملف. جرّب تاني، أو اطبع من الكمبيوتر.</div>';return}
+  root.classList.remove('printing');window.scrollTo(0,sy);
   const name=((el.querySelector('h2')?.textContent||'تقرير').trim()+' '+today).replace(/[^\p{L}\p{N} _.-]/gu,'')+'.pdf';
   const blob=pdf.output('blob');pdfFile=new File([blob],name,{type:'application/pdf'});
   const url=URL.createObjectURL(blob),canShare=!!(navigator.canShare&&navigator.canShare({files:[pdfFile]}));
